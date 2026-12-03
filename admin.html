@@ -56,8 +56,9 @@
         </header>
 
         <main class="glass-panel rounded-2xl p-5 sm:p-6">
-            <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
-                <div class="flex items-center gap-2">
+            <!-- 頂部主分頁（審核列表 / 垃圾桶）與重新整理 -->
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div class="flex flex-wrap items-center gap-2">
                     <button type="button" id="tabActiveBtn" onclick="switchTab('active')"
                         class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-900 text-white cursor-pointer">
                         審核列表 (<span id="activeCount">0</span>)
@@ -66,12 +67,72 @@
                         class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-200/80 text-slate-700 hover:bg-slate-300/80 cursor-pointer">
                         垃圾桶 (<span id="trashCount">0</span>)
                     </button>
+                    <span id="dupSummaryBadge" class="hidden px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">
+                        ! 重複投遞待確認：<span id="dupCount">0</span> 筆
+                    </span>
                 </div>
 
                 <button type="button" onclick="fetchEvents()"
                     class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-900/10 hover:bg-indigo-900/20 text-indigo-950 transition cursor-pointer">
                     重新整理
                 </button>
+            </div>
+
+            <!-- 篩選列：狀態標籤、日期選擇、排序方式、關鍵字搜尋 -->
+            <div class="rounded-xl bg-white/75 border border-indigo-900/15 p-3.5 mb-5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <!-- 狀態標籤（全部 / 待審核 / 已上線 / 重複待確認） -->
+                    <div id="statusFilterGroup" class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" data-status="all" onclick="setStatusFilter('all')"
+                            class="status-pill px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-900 text-white cursor-pointer">
+                            全部 (<span id="countAll">0</span>)
+                        </button>
+                        <button type="button" data-status="pending" onclick="setStatusFilter('pending')"
+                            class="status-pill px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 cursor-pointer">
+                            待審核 (<span id="countPending">0</span>)
+                        </button>
+                        <button type="button" data-status="published" onclick="setStatusFilter('published')"
+                            class="status-pill px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-pointer">
+                            已上線 (<span id="countPublished">0</span>)
+                        </button>
+                        <button type="button" data-status="duplicate" onclick="setStatusFilter('duplicate')"
+                            class="status-pill px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 cursor-pointer">
+                            ! 重複待確認 (<span id="countDuplicate">0</span>)
+                        </button>
+                    </div>
+
+                    <!-- 日期／時間排序 -->
+                    <div class="flex items-center gap-2 text-xs">
+                        <label for="sortOrderSelect" class="font-bold text-indigo-950 whitespace-nowrap">排序：</label>
+                        <select id="sortOrderSelect" onchange="handleSortChange(this.value)"
+                            class="px-2.5 py-1.5 rounded-lg border border-indigo-900/20 bg-white text-indigo-950 font-semibold focus:outline-none">
+                            <option value="event_asc">演出日期／時間（由近到遠）</option>
+                            <option value="event_desc">演出日期／時間（由遠到近）</option>
+                            <option value="created_desc" selected>投稿時間（最新在前）</option>
+                            <option value="created_asc">投稿時間（最舊在前）</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                    <!-- 關鍵字搜尋 -->
+                    <div class="sm:col-span-7">
+                        <input type="search" id="adminSearchInput" oninput="handleSearchInput(this.value)"
+                            placeholder="搜尋活動名稱、演出陣容、場地／縣市、投稿人或 IG..."
+                            class="w-full px-3.5 py-2 rounded-xl border border-indigo-900/20 bg-white text-xs sm:text-sm text-indigo-950 placeholder:text-slate-400 focus:outline-none focus:border-indigo-700">
+                    </div>
+
+                    <!-- 自己選擇日期欄位 -->
+                    <div class="sm:col-span-5 flex items-center gap-1.5">
+                        <label for="adminDateFilter" class="text-xs font-bold text-indigo-950 whitespace-nowrap">指定日期</label>
+                        <input type="date" id="adminDateFilter" onchange="handleDateFilterChange(this.value)"
+                            class="flex-1 px-3 py-2 rounded-xl border border-indigo-900/20 bg-white text-xs sm:text-sm text-indigo-950 focus:outline-none focus:border-indigo-700">
+                        <button type="button" onclick="clearDateFilter()"
+                            class="px-2.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 whitespace-nowrap cursor-pointer">
+                            清除日期
+                        </button>
+                    </div>
+                </div>
             </div>
 
             <div id="loading" class="text-center py-8 text-slate-500 text-sm">載入中...</div>
@@ -159,6 +220,10 @@
 
         let allEvents = [];
         let currentTab = 'active';
+        let statusFilter = 'all';
+        let sortOrder = 'created_desc';
+        let searchKeyword = '';
+        let dateFilterStr = '';
         let eventsLoaded = false;
 
         function unlockAdminIfAuthorized() {
@@ -237,6 +302,77 @@
                 .trim();
         }
 
+        function normalizeComparableText(str) {
+            return String(str || '')
+                .toLowerCase()
+                .replace(/[\s\-_｜|／/、，,。．·!！?？()（）【】\[\]]+/g, '')
+                .trim();
+        }
+
+        function getBandSet(lineupStr) {
+            const clean = cleanLineupText(lineupStr);
+            return new Set(
+                clean
+                    .split(/[,，、/|]+/)
+                    .map(function(b) { return normalizeComparableText(b); })
+                    .filter(Boolean)
+            );
+        }
+
+        function hasOverlappingBand(setA, setB) {
+            if (!setA.size || !setB.size) return false;
+            for (const band of setA) {
+                if (band.length >= 2 && setB.has(band)) return true;
+            }
+            return false;
+        }
+
+        // 比對潛在重複投遞（同日同名、同日同場地且陣容重疊，或同名同日／異動重送）
+        function detectDuplicateMatches(targetEv, poolEvents) {
+            const matches = [];
+            const tTitle = normalizeComparableText(targetEv.title);
+            const tStart = parseStartDateParts(targetEv.start_date);
+            const tVenue = normalizeComparableText(targetEv.mp_venues && targetEv.mp_venues.name);
+            const tBands = getBandSet(targetEv.lineup);
+
+            poolEvents.forEach(function(other) {
+                if (String(other.id) === String(targetEv.id)) return;
+                const oTitle = normalizeComparableText(other.title);
+                const oStart = parseStartDateParts(other.start_date);
+                const oVenue = normalizeComparableText(other.mp_venues && other.mp_venues.name);
+                const oBands = getBandSet(other.lineup);
+
+                const sameDate = Boolean(tStart.date && oStart.date && tStart.date === oStart.date);
+                const sameTitle = Boolean(tTitle && oTitle && (tTitle === oTitle || (tTitle.length >= 4 && oTitle.length >= 4 && (tTitle.includes(oTitle) || oTitle.includes(tTitle)))));
+                const sameVenue = Boolean(tVenue && oVenue && tVenue === oVenue);
+                const sameBand = hasOverlappingBand(tBands, oBands);
+
+                let reason = '';
+                if (sameDate && sameTitle) {
+                    reason = '同日且活動名稱相同／相似';
+                } else if (sameDate && sameVenue && sameBand) {
+                    reason = '同日同場地且演出陣容重疊';
+                } else if (sameTitle && sameBand) {
+                    reason = '活動名稱與演出陣容相同（可能為日期或售票異動重送）';
+                } else if (sameTitle) {
+                    reason = '活動名稱相同／相似';
+                }
+
+                if (reason) {
+                    const statusLabel = other.status === 'published' ? '已上線' : (other.status === 'deleted' ? '垃圾桶' : '審核中');
+                    matches.push({
+                        id: other.id,
+                        title: other.title || '未命名活動',
+                        date: oStart.date || '無日期',
+                        statusLabel: statusLabel,
+                        reason: reason
+                    });
+                }
+            });
+
+            return matches;
+        }
+
         function switchTab(tab) {
             currentTab = tab;
             const activeBtn = document.getElementById('tabActiveBtn');
@@ -249,6 +385,80 @@
                 activeBtn.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-slate-200/80 text-slate-700 hover:bg-slate-300/80 cursor-pointer';
             }
             renderEvents();
+        }
+
+        function setStatusFilter(nextStatus) {
+            statusFilter = nextStatus;
+            updateStatusFilterButtons();
+            renderEvents();
+        }
+
+        function updateStatusFilterButtons() {
+            const buttons = document.querySelectorAll('.status-pill');
+            buttons.forEach(function(btn) {
+                const st = btn.getAttribute('data-status');
+                const isActive = st === statusFilter;
+                if (st === 'all') {
+                    btn.className = isActive
+                        ? 'status-pill px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-900 text-white cursor-pointer'
+                        : 'status-pill px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-950 border border-indigo-200 cursor-pointer';
+                } else if (st === 'pending') {
+                    btn.className = isActive
+                        ? 'status-pill px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 text-white cursor-pointer'
+                        : 'status-pill px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 cursor-pointer';
+                } else if (st === 'published') {
+                    btn.className = isActive
+                        ? 'status-pill px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-700 text-white cursor-pointer'
+                        : 'status-pill px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-pointer';
+                } else if (st === 'duplicate') {
+                    btn.className = isActive
+                        ? 'status-pill px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-700 text-white cursor-pointer'
+                        : 'status-pill px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 cursor-pointer';
+                }
+            });
+        }
+
+        function handleSortChange(val) {
+            sortOrder = val || 'created_desc';
+            renderEvents();
+        }
+
+        function handleSearchInput(val) {
+            searchKeyword = String(val || '').trim().toLowerCase();
+            renderEvents();
+        }
+
+        function handleDateFilterChange(val) {
+            dateFilterStr = String(val || '').trim();
+            renderEvents();
+        }
+
+        function clearDateFilter() {
+            dateFilterStr = '';
+            const dateInput = document.getElementById('adminDateFilter');
+            if (dateInput) dateInput.value = '';
+            renderEvents();
+        }
+
+        function sortEventList(list) {
+            const copy = list.slice();
+            copy.sort(function(a, b) {
+                if (sortOrder === 'event_asc' || sortOrder === 'event_desc') {
+                    const aStart = String(a.start_date || '');
+                    const bStart = String(b.start_date || '');
+                    if (!aStart && !bStart) return 0;
+                    if (!aStart) return 1;
+                    if (!bStart) return -1;
+                    const cmp = aStart.localeCompare(bStart);
+                    return sortOrder === 'event_asc' ? cmp : -cmp;
+                } else {
+                    const aCreated = String(a.created_at || '');
+                    const bCreated = String(b.created_at || '');
+                    const cmp = aCreated.localeCompare(bCreated);
+                    return sortOrder === 'created_asc' ? cmp : -cmp;
+                }
+            });
+            return copy;
         }
 
         async function fetchEvents() {
@@ -279,18 +489,101 @@
             document.getElementById('activeCount').textContent = activeList.length;
             document.getElementById('trashCount').textContent = trashList.length;
 
-            const list = currentTab === 'active' ? activeList : trashList;
+            const statusFilterGroup = document.getElementById('statusFilterGroup');
+            if (statusFilterGroup) {
+                if (currentTab === 'active') {
+                    statusFilterGroup.classList.remove('hidden');
+                } else {
+                    statusFilterGroup.classList.add('hidden');
+                }
+            }
+
+            // 計算重複投遞警示（以非垃圾桶或全體資料比對，避免漏抓舊場次）
+            const dupMap = new Map();
+            allEvents.forEach(function(ev) {
+                const matches = detectDuplicateMatches(ev, allEvents);
+                if (matches.length > 0) {
+                    dupMap.set(String(ev.id), matches);
+                }
+            });
+
+            const pendingCount = activeList.filter(ev => ev.status === 'pending').length;
+            const publishedCount = activeList.filter(ev => ev.status === 'published').length;
+            const activeDupCount = activeList.filter(ev => dupMap.has(String(ev.id))).length;
+
+            document.getElementById('countAll').textContent = activeList.length;
+            document.getElementById('countPending').textContent = pendingCount;
+            document.getElementById('countPublished').textContent = publishedCount;
+            document.getElementById('countDuplicate').textContent = activeDupCount;
+
+            const dupSummaryBadge = document.getElementById('dupSummaryBadge');
+            const dupCountEl = document.getElementById('dupCount');
+            if (dupSummaryBadge && dupCountEl) {
+                if (activeDupCount > 0) {
+                    dupCountEl.textContent = activeDupCount;
+                    dupSummaryBadge.classList.remove('hidden');
+                } else {
+                    dupSummaryBadge.classList.add('hidden');
+                }
+            }
+
+            let list = currentTab === 'active' ? activeList.slice() : trashList.slice();
+
+            if (currentTab === 'active') {
+                if (statusFilter === 'pending') {
+                    list = list.filter(ev => ev.status === 'pending');
+                } else if (statusFilter === 'published') {
+                    list = list.filter(ev => ev.status === 'published');
+                } else if (statusFilter === 'duplicate') {
+                    list = list.filter(ev => dupMap.has(String(ev.id)));
+                }
+            }
+
+            if (dateFilterStr) {
+                list = list.filter(function(ev) {
+                    const startParts = parseStartDateParts(ev.start_date);
+                    const startD = startParts.date;
+                    const endD = ev.end_date ? String(ev.end_date).slice(0, 10) : startD;
+                    if (!startD) return false;
+                    return dateFilterStr >= startD && dateFilterStr <= (endD || startD);
+                });
+            }
+
+            if (searchKeyword) {
+                list = list.filter(function(ev) {
+                    const cleanLineup = cleanLineupText(ev.lineup || '');
+                    const venueName = ev.mp_venues && ev.mp_venues.name ? ev.mp_venues.name : '';
+                    const countyName = ev.mp_venues && ev.mp_venues.county ? ev.mp_venues.county : '';
+                    const haystack = [
+                        ev.title,
+                        cleanLineup,
+                        venueName,
+                        countyName,
+                        ev.submitter_name,
+                        ev.submitter_social,
+                        ev.start_date
+                    ].join(' ').toLowerCase();
+                    return haystack.indexOf(searchKeyword) !== -1;
+                });
+            }
+
+            list = sortEventList(list);
             container.innerHTML = '';
 
             if (list.length === 0) {
-                container.innerHTML = '<div class="text-center py-8 text-slate-500 text-sm">' +
-                    (currentTab === 'active' ? '目前沒有投稿活動' : '垃圾桶目前沒有項目') + '</div>';
+                const emptyText = currentTab === 'active'
+                    ? (searchKeyword || dateFilterStr || statusFilter !== 'all' ? '找不到符合篩選條件的活動' : '目前沒有投稿活動')
+                    : '垃圾桶目前沒有項目';
+                container.innerHTML = '<div class="text-center py-8 text-slate-500 text-sm">' + emptyText + '</div>';
                 return;
             }
 
             list.forEach(ev => {
                 const isPublished = ev.status === 'published';
                 const isDeleted = ev.status === 'deleted';
+                const dupMatches = dupMap.get(String(ev.id)) || [];
+                const isDuplicate = dupMatches.length > 0;
+
                 const venueText = ev.mp_venues
                     ? ((ev.mp_venues.county ? ev.mp_venues.county + ' · ' : '') + (ev.mp_venues.name || ''))
                     : '未指定場地';
@@ -314,8 +607,23 @@
                     ? '<a href="' + escapeHtml(videoRaw) + '" target="_blank" rel="noopener noreferrer" class="text-indigo-700 underline font-medium">查看 IG 介紹</a>'
                     : '<span class="text-slate-400">未填寫</span>';
 
+                const dupBadgeHtml = isDuplicate
+                    ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">! 重複投遞問題待確認</span>'
+                    : '';
+
+                const dupDetailHtml = isDuplicate
+                    ? '<div class="text-xs text-rose-900 bg-rose-50/90 px-3 py-2 rounded-lg border border-rose-200 mt-2 space-y-1">' +
+                        '<div class="font-bold">偵測到疑似重複或重送場次：</div>' +
+                        dupMatches.map(function(m) {
+                            return '<div>• [' + escapeHtml(m.statusLabel) + '] ' + escapeHtml(m.title) + '（' + escapeHtml(m.date) + '）— ' + escapeHtml(m.reason) + '</div>';
+                        }).join('') +
+                      '</div>'
+                    : '';
+
                 const card = document.createElement('div');
-                card.className = 'p-4 sm:p-5 rounded-xl border border-indigo-900/15 bg-white/95 shadow-sm flex flex-col lg:flex-row justify-between gap-4';
+                card.className = 'p-4 sm:p-5 rounded-xl border ' +
+                    (isDuplicate ? 'border-rose-300 bg-white/95' : 'border-indigo-900/15 bg-white/95') +
+                    ' shadow-sm flex flex-col lg:flex-row justify-between gap-4';
 
                 let actionsHtml = '';
                 if (!isDeleted) {
@@ -336,6 +644,7 @@
                                 (isDeleted ? 'bg-slate-200 text-slate-700' : (isPublished ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800')) + '">' +
                                 (isDeleted ? '垃圾桶' : (isPublished ? '已上線' : '審核中')) +
                             '</span>' +
+                            dupBadgeHtml +
                             '<h3 class="text-base font-bold text-indigo-950">' + escapeHtml(ev.title) + '</h3>' +
                         '</div>' +
                         '<p class="text-sm text-slate-700 whitespace-pre-line">' + escapeHtml(cleanLineupText(ev.lineup)) + '</p>' +
@@ -345,6 +654,7 @@
                             (endDateText ? '<span>結束：' + escapeHtml(endDateText) + '</span>' : '') +
                             '<span>IG 介紹：' + videoHtml + '</span>' +
                         '</div>' +
+                        dupDetailHtml +
                         '<div class="text-xs text-slate-500 bg-slate-50 px-3 py-2 rounded-lg border border-slate-200/80 flex flex-wrap gap-x-4 gap-y-1 mt-2">' +
                             '<span>投稿人：<strong>' + escapeHtml(ev.submitter_name || '未填寫') + '</strong></span>' +
                             '<span>社群官方 IG：' + socialHtml + '</span>' +

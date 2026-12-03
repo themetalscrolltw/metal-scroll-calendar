@@ -305,66 +305,44 @@
         function normalizeComparableText(str) {
             return String(str || '')
                 .toLowerCase()
-                .replace(/[\s\-_｜|／/、，,。．·!！?？()（）【】\[\]]+/g, '')
+                .replace(/[\s\u3000\-_~～—–｜|／/、，,。．.·•!！?？:：;；'"＂'‘’“”()（）【】\[\]《》〈〉「」『』#＃@＠&＆+＋*＊]+/g, '')
                 .trim();
         }
 
-        function getBandSet(lineupStr) {
-            const clean = cleanLineupText(lineupStr);
-            return new Set(
-                clean
-                    .split(/[,，、/|]+/)
-                    .map(function(b) { return normalizeComparableText(b); })
-                    .filter(Boolean)
-            );
+        function normalizeCountyText(countyStr) {
+            return normalizeComparableText(countyStr).replace(/台/g, '臺');
         }
 
-        function hasOverlappingBand(setA, setB) {
-            if (!setA.size || !setB.size) return false;
-            for (const band of setA) {
-                if (band.length >= 2 && setB.has(band)) return true;
-            }
-            return false;
-        }
-
-        // 僅比對未在垃圾桶內的場次（同日同名、同日同場地且陣容重疊，或同名同日／異動重送）
+        // 僅比對未在垃圾桶內的場次：需同時符合「活動名稱相同（忽略空格與標點）」且「縣市相同」才跳出重複確認
         function detectDuplicateMatches(targetEv, activePoolEvents) {
             if (targetEv.status === 'deleted') return [];
             const matches = [];
             const tTitle = normalizeComparableText(targetEv.title);
+            const tCounty = normalizeCountyText(targetEv.mp_venues && targetEv.mp_venues.county);
             const tStart = parseStartDateParts(targetEv.start_date);
-            const tVenue = normalizeComparableText(targetEv.mp_venues && targetEv.mp_venues.name);
-            const tBands = getBandSet(targetEv.lineup);
+
+            if (!tTitle || !tCounty) return [];
 
             activePoolEvents.forEach(function(other) {
                 if (other.status === 'deleted') return;
                 if (String(other.id) === String(targetEv.id)) return;
+
                 const oTitle = normalizeComparableText(other.title);
-                const oStart = parseStartDateParts(other.start_date);
-                const oVenue = normalizeComparableText(other.mp_venues && other.mp_venues.name);
-                const oBands = getBandSet(other.lineup);
+                const oCounty = normalizeCountyText(other.mp_venues && other.mp_venues.county);
+                if (!oTitle || !oCounty) return;
 
-                const sameDate = Boolean(tStart.date && oStart.date && tStart.date === oStart.date);
-                const sameTitle = Boolean(tTitle && oTitle && (tTitle === oTitle || (tTitle.length >= 4 && oTitle.length >= 4 && (tTitle.includes(oTitle) || oTitle.includes(tTitle)))));
-                const sameVenue = Boolean(tVenue && oVenue && tVenue === oVenue);
-                const sameBand = hasOverlappingBand(tBands, oBands);
-
-                let reason = '';
-                if (sameDate && sameTitle) {
-                    reason = '同日且活動名稱相同／相似';
-                } else if (sameDate && sameVenue && sameBand) {
-                    reason = '同日同場地且演出陣容重疊';
-                } else if (sameTitle && sameBand) {
-                    reason = '活動名稱與演出陣容相同（可能為日期或售票異動重送）';
-                } else if (sameTitle) {
-                    reason = '活動名稱相同／相似';
-                }
-
-                if (reason) {
+                // 必須「活動名稱相同（忽略空格/標點）」且「縣市相同」
+                if (tTitle === oTitle && tCounty === oCounty) {
+                    const oStart = parseStartDateParts(other.start_date);
+                    const sameDate = Boolean(tStart.date && oStart.date && tStart.date === oStart.date);
+                    const reason = sameDate
+                        ? '同縣市、同日且活動名稱相同'
+                        : '同縣市且活動名稱相同（可能為改期或加場重送）';
                     const statusLabel = other.status === 'published' ? '已上線' : '審核中';
                     matches.push({
                         id: other.id,
                         title: other.title || '未命名活動',
+                        county: (other.mp_venues && other.mp_venues.county) ? other.mp_venues.county : '',
                         date: oStart.date || '無日期',
                         statusLabel: statusLabel,
                         reason: reason
@@ -500,7 +478,7 @@
                 }
             }
 
-            // 僅針對未在垃圾桶內的活動互相進行重複投遞比對
+            // 僅針對未在垃圾桶內的活動互相進行重複投遞比對（同活動名稱＋同縣市）
             const dupMap = new Map();
             activeList.forEach(function(ev) {
                 const matches = detectDuplicateMatches(ev, activeList);
@@ -617,7 +595,7 @@
                     ? '<div class="text-xs text-rose-900 bg-rose-50/90 px-3 py-2 rounded-lg border border-rose-200 mt-2 space-y-1">' +
                         '<div class="font-bold">偵測到疑似重複或重送場次：</div>' +
                         dupMatches.map(function(m) {
-                            return '<div>• [' + escapeHtml(m.statusLabel) + '] ' + escapeHtml(m.title) + '（' + escapeHtml(m.date) + '）— ' + escapeHtml(m.reason) + '</div>';
+                            return '<div>• [' + escapeHtml(m.statusLabel) + '] ' + escapeHtml(m.title) + '（' + escapeHtml(m.county ? m.county + ' · ' : '') + escapeHtml(m.date) + '）— ' + escapeHtml(m.reason) + '</div>';
                         }).join('') +
                       '</div>'
                     : '';

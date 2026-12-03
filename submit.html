@@ -73,7 +73,7 @@
 
     <div class="scroll-card w-full max-w-2xl rounded-2xl p-6 sm:p-10">
         <!-- 頂部品牌標題與返回月曆按鈕 -->
-        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-6 mb-6 border-b border-indigo-900/15">
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-5 mb-5 border-b border-indigo-900/15">
             <div class="min-w-0">
                 <div class="inline-flex items-center gap-2 text-[11px] font-semibold tracking-widest uppercase text-indigo-800/85 bg-indigo-100/75 px-2.5 py-0.5 rounded-full mb-2 whitespace-nowrap">
                     <span>EVENT SUBMISSION</span>
@@ -92,98 +92,185 @@
             </a>
         </div>
 
-        <!-- 投稿表單 -->
-        <form id="submitForm" class="space-y-5">
-            <div>
-                <label for="title" class="block text-sm font-bold text-indigo-950 mb-1.5">
-                    活動名稱 <span class="text-indigo-600">*</span>
-                </label>
-                <input type="text" id="title" required placeholder="例：大港開唱" class="form-input w-full rounded-xl px-4 py-2.5 text-sm text-slate-800 placeholder-slate-400">
-            </div>
-
-            <div>
-                <label for="lineup" class="block text-sm font-bold text-indigo-950 mb-1.5">
-                    演出陣容 (樂團名稱) <span class="text-indigo-600">*</span>
-                </label>
-                <input type="text" id="lineup" required placeholder="例：血肉果汁機, 閃靈" class="form-input w-full rounded-xl px-4 py-2.5 text-sm text-slate-800 placeholder-slate-400">
-                <p class="text-[11px] text-slate-500 mt-1">多個樂團請以逗號（,）分隔，月曆將自動轉為樂團標籤顯示。</p>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <!-- 開始日期與時間 -->
-                <div class="min-w-0">
-                    <label for="start_date" class="block text-sm font-bold text-indigo-950 mb-1.5">
-                        開始日期與時間 <span class="text-indigo-600">*</span>
-                    </label>
-                    <input type="datetime-local" id="start_date" required class="form-input w-full rounded-xl px-4 py-2.5 text-sm text-slate-800">
-                    <label class="mt-2 inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none">
-                        <input type="checkbox" id="start_time_tbd" class="rounded border-indigo-400 text-indigo-900 focus:ring-indigo-500">
-                        <span>開始時間尚未確定</span>
-                    </label>
-                </div>
-
-                <!-- 結束日期與時間 -->
-                <div class="min-w-0">
-                    <label for="end_date" class="block text-sm font-bold text-indigo-950 mb-1.5">
-                        結束日期與時間 <span class="text-xs font-normal text-slate-500">(*單日可不填)</span>
-                    </label>
-                    <input type="datetime-local" id="end_date" class="form-input w-full rounded-xl px-4 py-2.5 text-sm text-slate-800">
-                    <label class="mt-2 inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none">
-                        <input type="checkbox" id="end_time_tbd" class="rounded border-indigo-400 text-indigo-900 focus:ring-indigo-500">
-                        <span>結束時間尚未確定</span>
-                    </label>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div class="min-w-0">
-                    <label for="county" class="block text-sm font-bold text-indigo-950 mb-1.5">
-                        城市 <span class="text-indigo-600">*</span>
-                    </label>
-                    <input type="text" id="county" required placeholder="例：台北市" class="form-input w-full rounded-xl px-4 py-2.5 text-sm text-slate-800 placeholder-slate-400">
-                </div>
-                <div class="min-w-0">
-                    <label for="venue" class="block text-sm font-bold text-indigo-950 mb-1.5">
-                        場地名稱 <span class="text-indigo-600">*</span>
-                    </label>
-                    <input type="text" id="venue" required placeholder="例：Legacy Taipei" class="form-input w-full rounded-xl px-4 py-2.5 text-sm text-slate-800 placeholder-slate-400">
-                </div>
-            </div>
-
-            <div>
-                <label for="source_url" class="block text-sm font-bold text-indigo-950 mb-1.5">
-                    售票連結
-                </label>
-                <input type="url" id="source_url" placeholder="https://..." class="form-input w-full rounded-xl px-4 py-2.5 text-sm text-slate-800 placeholder-slate-400">
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div class="min-w-0">
-                    <label for="submitter_name" class="block text-sm font-bold text-indigo-950 mb-1.5">
-                        投稿人是誰（主辦／樂團名稱） <span class="text-indigo-600">*</span>
-                    </label>
-                    <input type="text" id="submitter_name" required class="form-input w-full rounded-xl px-4 py-2.5 text-sm text-slate-800 placeholder-slate-400">
-                </div>
-                <div class="min-w-0">
-                    <label for="submitter_social" class="block text-sm font-bold text-indigo-950 mb-1.5">
-                        社群官方 IG <span class="text-indigo-600">*</span>
-                    </label>
-                    <input type="url" id="submitter_social" required placeholder="https://www.instagram.com/..." class="form-input w-full rounded-xl px-4 py-2.5 text-sm text-slate-800 placeholder-slate-400">
-                </div>
-            </div>
-
-            <div id="statusMessage" class="hidden rounded-xl px-4 py-3 text-sm font-medium"></div>
-
-            <button type="submit" id="submitBtn" class="w-full bg-indigo-900 hover:bg-indigo-800 active:bg-indigo-950 text-white font-bold text-sm py-3.5 rounded-xl shadow-md shadow-indigo-950/20 transition cursor-pointer">
-                立即送出活動（等待後台審核）
+        <!-- 左右分頁切換列（預設填單 / 右側醒目紅色「投稿須知」） -->
+        <div class="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-white/75 border border-indigo-900/15 mb-6">
+            <button type="button" id="tabFormBtn" onclick="switchSubmitTab('form')"
+                class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-indigo-900 text-white shadow-sm transition cursor-pointer whitespace-nowrap">
+                <span>填寫投稿表單</span>
             </button>
-        </form>
+            <button type="button" id="tabNoticeBtn" onclick="switchSubmitTab('notice')"
+                class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 transition cursor-pointer whitespace-nowrap">
+                <span class="w-2 h-2 rounded-full bg-rose-600 shrink-0"></span>
+                <span>投稿須知</span>
+            </button>
+        </div>
+
+        <!-- 分頁一：投稿表單（預設顯示） -->
+        <div id="panelForm">
+            <form id="submitForm" class="space-y-5">
+                <div>
+                    <label for="title" class="block text-sm font-bold text-indigo-950 mb-1.5">
+                        活動名稱 <span class="text-indigo-600">*</span>
+                    </label>
+                    <input type="text" id="title" required placeholder="例：大港開唱" class="form-input w-full rounded-xl px-4 py-2.5 text-sm text-slate-800 placeholder-slate-400">
+                </div>
+
+                <div>
+                    <label for="lineup" class="block text-sm font-bold text-indigo-950 mb-1.5">
+                        演出陣容 (樂團名稱) <span class="text-indigo-600">*</span>
+                    </label>
+                    <input type="text" id="lineup" required placeholder="例：血肉果汁機, 閃靈" class="form-input w-full rounded-xl px-4 py-2.5 text-sm text-slate-800 placeholder-slate-400">
+                    <p class="text-[11px] text-slate-500 mt-1">多個樂團請以逗號（,）分隔，月曆將自動轉為樂團標籤顯示。</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <!-- 開始日期與時間 -->
+                    <div class="min-w-0">
+                        <label for="start_date" class="block text-sm font-bold text-indigo-950 mb-1.5">
+                            開始日期與時間 <span class="text-indigo-600">*</span>
+                        </label>
+                        <input type="datetime-local" id="start_date" required class="form-input w-full rounded-xl px-4 py-2.5 text-sm text-slate-800">
+                        <label class="mt-2 inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none">
+                            <input type="checkbox" id="start_time_tbd" class="rounded border-indigo-400 text-indigo-900 focus:ring-indigo-500">
+                            <span>開始時間尚未確定</span>
+                        </label>
+                    </div>
+
+                    <!-- 結束日期與時間 -->
+                    <div class="min-w-0">
+                        <label for="end_date" class="block text-sm font-bold text-indigo-950 mb-1.5">
+                            結束日期與時間 <span class="text-xs font-normal text-slate-500">(*單日可不填)</span>
+                        </label>
+                        <input type="datetime-local" id="end_date" class="form-input w-full rounded-xl px-4 py-2.5 text-sm text-slate-800">
+                        <label class="mt-2 inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none">
+                            <input type="checkbox" id="end_time_tbd" class="rounded border-indigo-400 text-indigo-900 focus:ring-indigo-500">
+                            <span>結束時間尚未確定</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="min-w-0">
+                        <label for="county" class="block text-sm font-bold text-indigo-950 mb-1.5">
+                            城市 <span class="text-indigo-600">*</span>
+                        </label>
+                        <input type="text" id="county" required placeholder="例：台北市" class="form-input w-full rounded-xl px-4 py-2.5 text-sm text-slate-800 placeholder-slate-400">
+                    </div>
+                    <div class="min-w-0">
+                        <label for="venue" class="block text-sm font-bold text-indigo-950 mb-1.5">
+                            場地名稱 <span class="text-indigo-600">*</span>
+                        </label>
+                        <input type="text" id="venue" required placeholder="例：Legacy Taipei" class="form-input w-full rounded-xl px-4 py-2.5 text-sm text-slate-800 placeholder-slate-400">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="source_url" class="block text-sm font-bold text-indigo-950 mb-1.5">
+                        售票連結
+                    </label>
+                    <input type="url" id="source_url" placeholder="https://..." class="form-input w-full rounded-xl px-4 py-2.5 text-sm text-slate-800 placeholder-slate-400">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="min-w-0">
+                        <label for="submitter_name" class="block text-sm font-bold text-indigo-950 mb-1.5">
+                            投稿人是誰（主辦／樂團名稱） <span class="text-indigo-600">*</span>
+                        </label>
+                        <input type="text" id="submitter_name" required class="form-input w-full rounded-xl px-4 py-2.5 text-sm text-slate-800 placeholder-slate-400">
+                    </div>
+                    <div class="min-w-0">
+                        <label for="submitter_social" class="block text-sm font-bold text-indigo-950 mb-1.5">
+                            社群官方 IG <span class="text-indigo-600">*</span>
+                        </label>
+                        <input type="url" id="submitter_social" required placeholder="https://www.instagram.com/..." class="form-input w-full rounded-xl px-4 py-2.5 text-sm text-slate-800 placeholder-slate-400">
+                    </div>
+                </div>
+
+                <div id="statusMessage" class="hidden rounded-xl px-4 py-3 text-sm font-medium"></div>
+
+                <div class="pt-1 space-y-2.5">
+                    <p class="text-xs text-center text-slate-600">
+                        填寫並送出表單即代表已詳閱並同意
+                        <button type="button" onclick="switchSubmitTab('notice')" class="font-bold text-rose-700 hover:text-rose-800 underline cursor-pointer">
+                            投稿須知
+                        </button>
+                        之相關規範與資料使用授權。
+                    </p>
+
+                    <button type="submit" id="submitBtn" class="w-full bg-indigo-900 hover:bg-indigo-800 active:bg-indigo-950 text-white font-bold text-sm py-3.5 rounded-xl shadow-md shadow-indigo-950/20 transition cursor-pointer">
+                        立即送出活動（等待後台審核）
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- 分頁二：投稿須知（紅色重要提醒頁） -->
+        <div id="panelNotice" class="hidden space-y-4">
+            <div class="rounded-2xl bg-rose-50/90 border border-rose-200 p-4 sm:p-5">
+                <div class="flex items-center gap-2 text-rose-800 font-bold text-sm sm:text-base mb-1.5">
+                    <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-rose-700 text-white text-xs font-bold shrink-0">!</span>
+                    <span>投稿前請先詳閱以下投稿須知</span>
+                </div>
+                <p class="text-xs sm:text-sm text-rose-950/85 leading-relaxed">
+                    填寫並送出投稿表單即代表你已閱讀且同意下列所有內容（無須另行勾選）：
+                </p>
+            </div>
+
+            <div class="space-y-3 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                <div class="rounded-xl bg-white/90 border border-indigo-900/15 p-4">
+                    <h2 class="font-bold text-indigo-950 mb-1">1. 填寫資格</h2>
+                    <p>本表單僅供主辦單位、場館與演出樂團登錄官方場次使用。</p>
+                </div>
+
+                <div class="rounded-xl bg-white/90 border border-indigo-900/15 p-4">
+                    <h2 class="font-bold text-indigo-950 mb-1">2. 審核與上架時間</h2>
+                    <p>表單送出後由管理員人工核對演出日期時間、場地與官方／售票連結，一般於 <strong class="text-rose-700">5～10 個工作天</strong>內完成審核並同步顯示於月曆。</p>
+                </div>
+
+                <div class="rounded-xl bg-white/90 border border-rose-200 p-4">
+                    <h2 class="font-bold text-rose-800 mb-1">3. 請勿重複投稿與異動處理</h2>
+                    <p>同一場演出提交一次即可，請勿重複投稿。若後續有調整時間、陣容或售票連結，或遇檔期異動、取消與延期，請重新填寫送出審核，並同步私訊 IG 告知原本的活動名稱與日期，管理員會協助將舊場次下架，讓樂迷查到的資訊保持正確。</p>
+                </div>
+
+                <div class="rounded-xl bg-white/90 border border-indigo-900/15 p-4">
+                    <h2 class="font-bold text-indigo-950 mb-1">4. 資料授權與紀錄留存</h2>
+                    <p>送出表單即表示你確認所填寫之演出資訊（包含活動名稱、日期時間、場地、演出陣容、售票／活動連結及相關活動數據）內容屬實，並授權 <strong>The Metal Scroll | 金屬卷軸</strong> 將上述公開活動資訊刊載於活動月曆與相關推廣管道，同時留存作為平台歷程紀錄與演出產業資訊彙整統計分析之用；非公開之個人聯絡資訊將妥善保存，不會任意對外揭露。</p>
+                </div>
+            </div>
+
+            <div class="pt-2">
+                <button type="button" onclick="switchSubmitTab('form')" class="w-full bg-indigo-900 hover:bg-indigo-800 text-white font-bold text-sm py-3.5 rounded-xl shadow-md shadow-indigo-950/20 transition cursor-pointer">
+                    我已詳閱，前往填寫投稿表單 &rarr;
+                </button>
+            </div>
+        </div>
     </div>
 
     <script>
         const SUPABASE_URL = 'https://ybbwdtndrnnvfkeiclji.supabase.co';
         const SUPABASE_KEY = 'sb_publishable_K7iIa_1ztydOrYUrO465DA_nqwN_K_6';
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        const tabFormBtn = document.getElementById('tabFormBtn');
+        const tabNoticeBtn = document.getElementById('tabNoticeBtn');
+        const panelForm = document.getElementById('panelForm');
+        const panelNotice = document.getElementById('panelNotice');
+
+        function switchSubmitTab(tabName) {
+            if (tabName === 'notice') {
+                panelForm.classList.add('hidden');
+                panelNotice.classList.remove('hidden');
+
+                tabFormBtn.className = 'flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-transparent hover:bg-indigo-900/10 text-indigo-950 transition cursor-pointer whitespace-nowrap';
+                tabNoticeBtn.className = 'flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-rose-700 text-white shadow-sm transition cursor-pointer whitespace-nowrap';
+            } else {
+                panelNotice.classList.add('hidden');
+                panelForm.classList.remove('hidden');
+
+                tabFormBtn.className = 'flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-indigo-900 text-white shadow-sm transition cursor-pointer whitespace-nowrap';
+                tabNoticeBtn.className = 'flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 transition cursor-pointer whitespace-nowrap';
+            }
+        }
 
         const form = document.getElementById('submitForm');
         const submitBtn = document.getElementById('submitBtn');

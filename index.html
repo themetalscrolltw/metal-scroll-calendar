@@ -130,21 +130,31 @@
                 </div>
             </div>
 
-            <!-- 桌機版月份與語系控制 -->
+            <!-- 桌機版月份、快速年月／日期跳轉與語系控制 -->
             <div class="hidden md:flex flex-col items-end gap-2 shrink-0">
                 <div class="flex items-center space-x-2.5 bg-white/70 border border-indigo-900/15 px-3 py-2 rounded-xl shrink-0">
-                    <button type="button" id="prevMonthBtn" onclick="changeMonth(-1)" class="px-3 py-1.5 bg-indigo-900/10 hover:bg-indigo-900/20 text-indigo-950 rounded-lg text-sm font-semibold transition whitespace-nowrap shrink-0">
+                    <button type="button" id="prevMonthBtn" onclick="changeMonth(-1)" class="px-3 py-1.5 bg-indigo-900/10 hover:bg-indigo-900/20 text-indigo-950 rounded-lg text-sm font-semibold transition whitespace-nowrap shrink-0 cursor-pointer">
                         &larr; 上個月
                     </button>
                     <h2 id="currentMonthTitle" class="text-base md:text-lg font-bold text-indigo-950 w-32 text-center whitespace-nowrap shrink-0">
                         2026年 12月
                     </h2>
-                    <button type="button" id="nextMonthBtn" onclick="changeMonth(1)" class="px-3 py-1.5 bg-indigo-900/10 hover:bg-indigo-900/20 text-indigo-950 rounded-lg text-sm font-semibold transition whitespace-nowrap shrink-0">
+                    <button type="button" id="nextMonthBtn" onclick="changeMonth(1)" class="px-3 py-1.5 bg-indigo-900/10 hover:bg-indigo-900/20 text-indigo-950 rounded-lg text-sm font-semibold transition whitespace-nowrap shrink-0 cursor-pointer">
                         下個月 &rarr;
                     </button>
                 </div>
 
-                <div class="flex items-center gap-1.5 bg-white/70 border border-indigo-900/15 px-2.5 py-1.5 rounded-xl shrink-0">
+                <div class="flex flex-wrap items-center justify-end gap-1.5 bg-white/70 border border-indigo-900/15 px-2.5 py-1.5 rounded-xl shrink-0">
+                    <select id="desktopYearSelect" aria-label="選擇年份" onchange="jumpToDesktopYearMonth()" class="px-2 py-1 rounded-lg border border-indigo-900/20 bg-white text-xs font-semibold text-indigo-950 focus:outline-none cursor-pointer"></select>
+                    <select id="desktopMonthSelect" aria-label="選擇月份" onchange="jumpToDesktopYearMonth()" class="px-2 py-1 rounded-lg border border-indigo-900/20 bg-white text-xs font-semibold text-indigo-950 focus:outline-none cursor-pointer"></select>
+                    <label class="flex items-center gap-1 text-xs text-slate-600 px-1">
+                        <span id="desktopJumpDateLabel" class="font-semibold text-indigo-900 whitespace-nowrap">日期</span>
+                        <input type="date" id="desktopDateJumpInput" onchange="jumpToDesktopDate(this.value)" class="bg-white/90 border border-indigo-900/20 rounded-lg px-2 py-0.5 text-xs font-medium text-indigo-950 focus:outline-none cursor-pointer" />
+                    </label>
+                    <button type="button" id="desktopTodayBtn" onclick="resetToToday()" class="px-2.5 py-1 bg-indigo-900/10 hover:bg-indigo-900/20 text-indigo-950 rounded-lg text-xs font-semibold transition whitespace-nowrap cursor-pointer">
+                        回今天
+                    </button>
+                    <span class="h-4 w-px bg-indigo-950/15 mx-0.5"></span>
                     <button type="button" id="btnLangZh" onclick="setLanguage('zh')" class="px-3 py-1 bg-indigo-900 text-white rounded-lg text-xs font-semibold transition whitespace-nowrap shrink-0 cursor-pointer">
                         中文
                     </button>
@@ -319,10 +329,13 @@
                 prevMonth: '&larr; 上個月',
                 nextMonth: '下個月 &rarr;',
                 jumpDate: '跳至日期',
+                desktopJumpDate: '日期',
                 backToToday: '回今天',
                 searchPlaceholder: '搜尋團名、活動名稱、場地或縣市...',
                 desktopHint: '▣ 滑鼠移至演出項目可查看完整資訊與售票連結',
                 weekdays: ['日', '一', '二', '三', '四', '五', '六'],
+                monthsShort: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+                yearSuffix: '年',
                 clearSearch: '清除搜尋',
                 defaultVenue: '未指定場地',
                 dateLabel: '日期：',
@@ -338,10 +351,13 @@
                 prevMonth: '&larr; Prev Month',
                 nextMonth: 'Next Month &rarr;',
                 jumpDate: 'Jump to',
+                desktopJumpDate: 'Date',
                 backToToday: 'Today',
                 searchPlaceholder: 'Search band, event, venue, or city...',
                 desktopHint: '▣ Hover over an event to view full details and ticket link',
                 weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+                monthsShort: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+                yearSuffix: '',
                 clearSearch: 'Clear',
                 defaultVenue: 'Venue TBD',
                 dateLabel: 'Date: ',
@@ -358,8 +374,59 @@
             if (currentLang === 'zh') {
                 return year + '年 ' + (monthIdx + 1) + '月';
             }
-            const enMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-            return enMonths[monthIdx] + ' ' + year;
+            return TEXTS.en.monthsShort[monthIdx] + ' ' + year;
+        }
+
+        function populateDesktopYearMonthSelectors() {
+            const yearSelect = document.getElementById('desktopYearSelect');
+            const monthSelect = document.getElementById('desktopMonthSelect');
+            const t = TEXTS[currentLang];
+
+            if (yearSelect) {
+                const baseYear = new Date().getFullYear();
+                const startYear = Math.min(baseYear - 1, currentYear - 1);
+                const endYear = Math.max(baseYear + 3, currentYear + 2);
+                let yearOptions = '';
+                for (let y = startYear; y <= endYear; y++) {
+                    yearOptions += '<option value="' + y + '"' + (y === currentYear ? ' selected' : '') + '>' + y + t.yearSuffix + '</option>';
+                }
+                yearSelect.innerHTML = yearOptions;
+            }
+
+            if (monthSelect) {
+                let monthOptions = '';
+                for (let m = 0; m < 12; m++) {
+                    monthOptions += '<option value="' + m + '"' + (m === currentMonth ? ' selected' : '') + '>' + t.monthsShort[m] + '</option>';
+                }
+                monthSelect.innerHTML = monthOptions;
+            }
+        }
+
+        function jumpToDesktopYearMonth() {
+            const yearSelect = document.getElementById('desktopYearSelect');
+            const monthSelect = document.getElementById('desktopMonthSelect');
+            if (!yearSelect || !monthSelect) return;
+            const y = parseInt(yearSelect.value, 10);
+            const m = parseInt(monthSelect.value, 10);
+            if (!isNaN(y) && !isNaN(m) && m >= 0 && m <= 11) {
+                currentYear = y;
+                currentMonth = m;
+                saveViewState();
+                renderCalendar();
+            }
+        }
+
+        function jumpToDesktopDate(dateValue) {
+            if (!dateValue) return;
+            const parts = dateValue.split('-').map(Number);
+            if (parts.length !== 3) return;
+            const picked = new Date(parts[0], parts[1] - 1, parts[2]);
+            if (isNaN(picked.getTime())) return;
+            currentYear = picked.getFullYear();
+            currentMonth = picked.getMonth();
+            selectedMobileDateStr = formatDateStr(picked);
+            saveViewState();
+            renderCalendar();
         }
 
         function setLanguage(lang) {
@@ -393,7 +460,9 @@
             const mobilePrevMonthBtn = document.getElementById('mobilePrevMonthBtn');
             const mobileNextMonthBtn = document.getElementById('mobileNextMonthBtn');
             const jumpDateLabel = document.getElementById('jumpDateLabel');
+            const desktopJumpDateLabel = document.getElementById('desktopJumpDateLabel');
             const backToTodayBtn = document.getElementById('backToWeekBtn');
+            const desktopTodayBtn = document.getElementById('desktopTodayBtn');
             const searchInput = document.getElementById('mobileSearchInput');
             const desktopHint = document.getElementById('desktopHintText');
             const weekdayHeaders = document.getElementById('desktopWeekdayHeaders');
@@ -406,7 +475,9 @@
             if (mobilePrevMonthBtn) mobilePrevMonthBtn.innerHTML = t.prevMonth;
             if (mobileNextMonthBtn) mobileNextMonthBtn.innerHTML = t.nextMonth;
             if (jumpDateLabel) jumpDateLabel.textContent = t.jumpDate;
+            if (desktopJumpDateLabel) desktopJumpDateLabel.textContent = t.desktopJumpDate;
             if (backToTodayBtn) backToTodayBtn.textContent = t.backToToday;
+            if (desktopTodayBtn) desktopTodayBtn.textContent = t.backToToday;
             if (searchInput) searchInput.placeholder = t.searchPlaceholder;
             if (desktopHint) desktopHint.textContent = t.desktopHint;
             if (clearSearchBtn) clearSearchBtn.textContent = t.clearSearch;
@@ -551,6 +622,8 @@
         }
 
         function renderCalendar() {
+            populateDesktopYearMonthSelectors();
+
             const headingText = formatMonthHeading(currentYear, currentMonth);
             const titleEl = document.getElementById('currentMonthTitle');
             const mobileMonthTitleEl = document.getElementById('mobileMonthTitle');
@@ -594,6 +667,10 @@
             const inputEl = document.getElementById('mobileDateJumpInput');
             if (inputEl) {
                 inputEl.value = selectedMobileDateStr;
+            }
+            const desktopDateEl = document.getElementById('desktopDateJumpInput');
+            if (desktopDateEl) {
+                desktopDateEl.value = selectedMobileDateStr;
             }
         }
 

@@ -105,10 +105,6 @@
             color: #842d26;
         }
 
-        #mobileWeekStrip {
-            touch-action: pan-y;
-        }
-
         @media (max-width: 767.98px) {
             .desktop-calendar-view {
                 display: none;
@@ -116,32 +112,32 @@
         }
     </style>
 </head>
-<body class="min-h-screen p-4 md:p-8">
+<body class="min-h-screen p-4 md:p-8 pb-16">
 
     <div class="max-w-7xl mx-auto">
-        <header class="glass-indigo-panel flex flex-col md:flex-row justify-between items-center mb-6 p-6 rounded-2xl shadow-sm gap-4">
-            <div class="flex items-center gap-3 sm:gap-4 min-w-0">
+        <header class="glass-indigo-panel flex flex-col md:flex-row justify-between items-center mb-5 p-4 sm:p-6 rounded-2xl shadow-sm gap-3 sm:gap-4">
+            <div class="flex items-center gap-3 sm:gap-4 min-w-0 w-full md:w-auto">
                 <img src="logo_circle.png" alt="The Metal Scroll Logo" class="w-11 h-11 rounded-full object-cover border border-indigo-800/20 shrink-0" />
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                     <div class="inline-flex items-center gap-2 text-[11px] font-semibold tracking-widest uppercase text-indigo-800/80 bg-indigo-100/70 px-2.5 py-0.5 rounded-full mb-1 whitespace-nowrap">
                         <span>LIVE DISPATCH</span>
                         <span>•</span>
                         <span>EVENT CALENDAR</span>
                     </div>
-                    <h1 class="text-base sm:text-xl md:text-2xl font-bold tracking-wide text-indigo-950 whitespace-nowrap">
-                        The Metal Scroll <span class="text-indigo-700/50 mx-1">|</span> <span id="brandZhTitle" class="text-indigo-900">金屬卷軸</span>
+                    <h1 id="subtitleText" class="text-base sm:text-xl md:text-2xl font-bold tracking-wide text-indigo-950 truncate">
+                        全台金屬音樂演出行事曆
                     </h1>
-                    <p id="subtitleText" class="text-sm text-slate-600 mt-0.5">全台金屬音樂演出行事曆</p>
                 </div>
             </div>
 
+            <!-- 桌機版月份與語系控制 -->
             <div class="hidden md:flex flex-col items-end gap-2 shrink-0">
                 <div class="flex items-center space-x-2.5 bg-white/70 border border-indigo-900/15 px-3 py-2 rounded-xl shrink-0">
                     <button type="button" id="prevMonthBtn" onclick="changeMonth(-1)" class="px-3 py-1.5 bg-indigo-900/10 hover:bg-indigo-900/20 text-indigo-950 rounded-lg text-sm font-semibold transition whitespace-nowrap shrink-0">
                         &larr; 上個月
                     </button>
                     <h2 id="currentMonthTitle" class="text-base md:text-lg font-bold text-indigo-950 w-32 text-center whitespace-nowrap shrink-0">
-                        2026年 11月
+                        2026年 12月
                     </h2>
                     <button type="button" id="nextMonthBtn" onclick="changeMonth(1)" class="px-3 py-1.5 bg-indigo-900/10 hover:bg-indigo-900/20 text-indigo-950 rounded-lg text-sm font-semibold transition whitespace-nowrap shrink-0">
                         下個月 &rarr;
@@ -158,16 +154,17 @@
                 </div>
             </div>
 
+            <!-- 手機版月份控制、跳至日期、搜尋與語系 -->
             <div class="flex md:hidden flex-col gap-2 w-full">
-                <div class="flex items-center justify-between gap-1 bg-white/80 border border-indigo-900/15 px-2 py-1.5 rounded-xl w-full overflow-hidden">
-                    <button type="button" id="prevWeekBtn" onclick="changeWeek(-1)" class="px-2 py-1 bg-indigo-900/10 hover:bg-indigo-900/20 text-indigo-950 rounded-lg text-xs font-semibold transition whitespace-nowrap shrink-0">
-                        &larr; 上一週
+                <div class="flex items-center justify-between gap-2 bg-white/80 border border-indigo-900/15 px-2.5 py-1.5 rounded-xl w-full">
+                    <button type="button" id="mobilePrevMonthBtn" onclick="changeMonth(-1)" class="px-2.5 py-1 bg-indigo-900/10 hover:bg-indigo-900/20 text-indigo-950 rounded-lg text-xs font-semibold transition whitespace-nowrap shrink-0">
+                        &larr; 上個月
                     </button>
-                    <span id="mobileWeekRangeTitle" class="text-xs font-bold text-indigo-950 text-center whitespace-nowrap px-1 min-w-0 truncate">
-                        本週區間
+                    <span id="mobileMonthTitle" class="text-xs font-bold text-indigo-950 text-center whitespace-nowrap">
+                        2026年 12月
                     </span>
-                    <button type="button" id="nextWeekBtn" onclick="changeWeek(1)" class="px-2 py-1 bg-indigo-900/10 hover:bg-indigo-900/20 text-indigo-950 rounded-lg text-xs font-semibold transition whitespace-nowrap shrink-0">
-                        下一週 &rarr;
+                    <button type="button" id="mobileNextMonthBtn" onclick="changeMonth(1)" class="px-2.5 py-1 bg-indigo-900/10 hover:bg-indigo-900/20 text-indigo-950 rounded-lg text-xs font-semibold transition whitespace-nowrap shrink-0">
+                        下個月 &rarr;
                     </button>
                 </div>
 
@@ -176,8 +173,8 @@
                         <span id="jumpDateLabel" class="whitespace-nowrap font-semibold text-indigo-900">跳至日期</span>
                         <input type="date" id="mobileDateJumpInput" onchange="jumpToMobileDate(this.value)" class="w-full bg-transparent text-xs font-medium text-indigo-950 focus:outline-none" />
                     </label>
-                    <button type="button" id="backToWeekBtn" onclick="resetToCurrentWeek()" class="px-2.5 py-2 bg-indigo-900/10 hover:bg-indigo-900/20 text-indigo-950 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0">
-                        回本週
+                    <button type="button" id="backToWeekBtn" onclick="resetToToday()" class="px-2.5 py-2 bg-indigo-900/10 hover:bg-indigo-900/20 text-indigo-950 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0">
+                        回今天
                     </button>
                 </div>
 
@@ -197,7 +194,7 @@
         </header>
 
         <!-- 頁首下方、月曆上方的廣告／合作招租橫幅 -->
-        <div class="mb-6">
+        <div class="mb-5">
             <a href="https://www.instagram.com/the_metal_scroll/"
                target="_blank"
                rel="noopener noreferrer"
@@ -208,7 +205,7 @@
             </a>
         </div>
 
-        <main class="scroll-frame rounded-2xl p-5 md:p-7 overflow-visible mb-4">
+        <main class="scroll-frame rounded-2xl p-4 sm:p-5 md:p-7 overflow-visible mb-4">
             <div class="desktop-calendar-view">
                 <div class="flex items-center justify-between text-xs text-indigo-950/65 mb-4 px-1">
                     <span id="desktopHintText" class="font-medium tracking-wide">▣ 滑鼠移至演出項目可查看完整資訊與售票連結</span>
@@ -227,24 +224,41 @@
                 <div id="calendarGrid" class="grid grid-cols-7 gap-2 overflow-visible"></div>
             </div>
 
-            <section id="mobileWeeklyView" class="md:hidden overflow-hidden">
-                <div id="mobileWeekStrip" class="grid grid-cols-7 gap-1 mb-4 select-none"></div>
+            <!-- 手機版一個月格子檢視（格子僅顯示場次數，0 場不顯示；點選後往下滑看完整活動） -->
+            <section id="mobileMonthlyView" class="md:hidden">
+                <div id="mobileMonthHeaderRow">
+                    <div id="mobileWeekdayHeaders" class="grid grid-cols-7 gap-1 text-center font-bold text-[11px] mb-1.5">
+                        <div class="py-1 rounded-md bg-indigo-900/10 text-indigo-900">日</div>
+                        <div class="py-1 rounded-md bg-[#f4f1ea]/80 text-slate-600">一</div>
+                        <div class="py-1 rounded-md bg-[#f4f1ea]/80 text-slate-600">二</div>
+                        <div class="py-1 rounded-md bg-[#f4f1ea]/80 text-slate-600">三</div>
+                        <div class="py-1 rounded-md bg-[#f4f1ea]/80 text-slate-600">四</div>
+                        <div class="py-1 rounded-md bg-[#f4f1ea]/80 text-slate-600">五</div>
+                        <div class="py-1 rounded-md bg-indigo-900/10 text-indigo-900">六</div>
+                    </div>
+                    <div id="mobileMonthGrid" class="grid grid-cols-7 gap-1 mb-4 select-none"></div>
+                </div>
 
-                <div class="flex items-center justify-between gap-2 mb-3">
-                    <h3 id="mobileWeeklyAgendaTitle" class="text-sm font-bold text-indigo-950">本週演出活動</h3>
-                    <div class="flex items-center gap-1.5">
-                        <button type="button" id="mobileShowWholeWeekBtn" onclick="toggleMobileWholeWeek()" class="text-xs font-semibold text-indigo-900 bg-indigo-100/80 px-2.5 py-1 rounded-lg whitespace-nowrap">
-                            顯示整週
-                        </button>
+                <div id="mobileAgendaSection" class="pt-3 border-t border-indigo-900/15">
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <h3 id="mobileWeeklyAgendaTitle" class="text-sm font-bold text-indigo-950">當日演出活動</h3>
                         <button type="button" id="mobileClearSearchBtn" onclick="clearMobileSearch()" class="hidden text-xs font-semibold text-indigo-800 bg-indigo-100/80 px-2.5 py-1 rounded-lg whitespace-nowrap">
                             清除搜尋
                         </button>
                     </div>
-                </div>
 
-                <div id="mobileWeeklyEventList" class="space-y-3"></div>
+                    <div id="mobileWeeklyEventList" class="space-y-3"></div>
+                </div>
             </section>
         </main>
+    </div>
+
+    <!-- 頁面右下角淺色品牌標示 -->
+    <div class="fixed bottom-3 right-3 z-20 pointer-events-none select-none flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/60 backdrop-blur-sm border border-indigo-950/10 text-[11px] font-medium text-indigo-950/45 shadow-2xs">
+        <img src="logo_circle.png" alt="" class="w-4 h-4 rounded-full object-cover opacity-50" />
+        <span>The Metal Scroll</span>
+        <span class="opacity-40">|</span>
+        <span>金屬卷軸</span>
     </div>
 
     <script>
@@ -259,9 +273,7 @@
         let isFetchingEvents = false;
 
         let currentLang = 'zh';
-        let currentWeekStart = getSundayOfWeek(new Date());
         let selectedMobileDateStr = formatDateStr(new Date());
-        let mobileShowWholeWeek = false;
         let mobileSearchKeyword = '';
 
         const MAX_CARD_BANDS = 2;
@@ -280,7 +292,6 @@
                     const picked = new Date(parts[0], parts[1] - 1, parts[2]);
                     if (!isNaN(picked.getTime())) {
                         selectedMobileDateStr = saved.selectedMobileDateStr;
-                        currentWeekStart = getSundayOfWeek(picked);
                     }
                 }
             } catch (e) {
@@ -307,51 +318,49 @@
                 subtitle: '全台金屬音樂演出行事曆',
                 prevMonth: '&larr; 上個月',
                 nextMonth: '下個月 &rarr;',
-                prevWeek: '&larr; 上一週',
-                nextWeek: '下一週 &rarr;',
                 jumpDate: '跳至日期',
-                backToWeek: '回本週',
+                backToToday: '回今天',
                 searchPlaceholder: '搜尋團名、活動名稱、場地或縣市...',
                 desktopHint: '▣ 滑鼠移至演出項目可查看完整資訊與售票連結',
                 weekdays: ['日', '一', '二', '三', '四', '五', '六'],
-                showWholeWeek: '顯示整週',
-                showDayOnly: '看選定日',
                 clearSearch: '清除搜尋',
                 defaultVenue: '未指定場地',
                 dateLabel: '日期：',
                 lineupLabel: '演出陣容',
                 introBtn: '看介紹 &rarr;',
                 ticketBtn: '前往售票 / 活動頁 &rarr;',
-                jumpToWeekBtn: '跳至此週',
+                jumpToDateBtn: '查看當日',
                 noSearchResult: '找不到符合此關鍵字的演出活動。',
-                noDayEvent: '這一天目前沒有已排定的演出活動。',
-                noWeekEvent: '這一週目前沒有已排定的演出活動，可使用上方「跳至日期」或搜尋欄查詢其他場次。'
+                noDayEvent: '這一天目前沒有已排定的演出活動。'
             },
             en: {
                 subtitle: 'Taiwan Metal Music Live Event Calendar',
                 prevMonth: '&larr; Prev Month',
                 nextMonth: 'Next Month &rarr;',
-                prevWeek: '&larr; Prev Week',
-                nextWeek: 'Next Week &rarr;',
                 jumpDate: 'Jump to',
-                backToWeek: 'This Week',
+                backToToday: 'Today',
                 searchPlaceholder: 'Search band, event, venue, or city...',
                 desktopHint: '▣ Hover over an event to view full details and ticket link',
                 weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
-                showWholeWeek: 'Whole Week',
-                showDayOnly: 'Selected Day',
                 clearSearch: 'Clear',
                 defaultVenue: 'Venue TBD',
                 dateLabel: 'Date: ',
                 lineupLabel: 'Lineup',
                 introBtn: 'Intro &rarr;',
                 ticketBtn: 'Tickets / Event Page &rarr;',
-                jumpToWeekBtn: 'Go to Week',
+                jumpToDateBtn: 'View Day',
                 noSearchResult: 'No matching events found.',
-                noDayEvent: 'No scheduled events on this day.',
-                noWeekEvent: 'No scheduled events this week. Use date jump or search above.'
+                noDayEvent: 'No scheduled events on this day.'
             }
         };
+
+        function formatMonthHeading(year, monthIdx) {
+            if (currentLang === 'zh') {
+                return year + '年 ' + (monthIdx + 1) + '月';
+            }
+            const enMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            return enMonths[monthIdx] + ' ' + year;
+        }
 
         function setLanguage(lang) {
             currentLang = lang;
@@ -381,22 +390,23 @@
             const subtitleEl = document.getElementById('subtitleText');
             const prevMonthBtn = document.getElementById('prevMonthBtn');
             const nextMonthBtn = document.getElementById('nextMonthBtn');
-            const prevWeekBtn = document.getElementById('prevWeekBtn');
-            const nextWeekBtn = document.getElementById('nextWeekBtn');
+            const mobilePrevMonthBtn = document.getElementById('mobilePrevMonthBtn');
+            const mobileNextMonthBtn = document.getElementById('mobileNextMonthBtn');
             const jumpDateLabel = document.getElementById('jumpDateLabel');
-            const backToWeekBtn = document.getElementById('backToWeekBtn');
+            const backToTodayBtn = document.getElementById('backToWeekBtn');
             const searchInput = document.getElementById('mobileSearchInput');
             const desktopHint = document.getElementById('desktopHintText');
             const weekdayHeaders = document.getElementById('desktopWeekdayHeaders');
+            const mobileWeekdayHeaders = document.getElementById('mobileWeekdayHeaders');
             const clearSearchBtn = document.getElementById('mobileClearSearchBtn');
 
             if (subtitleEl) subtitleEl.textContent = t.subtitle;
             if (prevMonthBtn) prevMonthBtn.innerHTML = t.prevMonth;
             if (nextMonthBtn) nextMonthBtn.innerHTML = t.nextMonth;
-            if (prevWeekBtn) prevWeekBtn.innerHTML = t.prevWeek;
-            if (nextWeekBtn) nextWeekBtn.innerHTML = t.nextWeek;
+            if (mobilePrevMonthBtn) mobilePrevMonthBtn.innerHTML = t.prevMonth;
+            if (mobileNextMonthBtn) mobileNextMonthBtn.innerHTML = t.nextMonth;
             if (jumpDateLabel) jumpDateLabel.textContent = t.jumpDate;
-            if (backToWeekBtn) backToWeekBtn.textContent = t.backToWeek;
+            if (backToTodayBtn) backToTodayBtn.textContent = t.backToToday;
             if (searchInput) searchInput.placeholder = t.searchPlaceholder;
             if (desktopHint) desktopHint.textContent = t.desktopHint;
             if (clearSearchBtn) clearSearchBtn.textContent = t.clearSearch;
@@ -407,12 +417,12 @@
                     cols[i].textContent = t.weekdays[i];
                 }
             }
-        }
-
-        function getSundayOfWeek(dateObj) {
-            const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
-            d.setDate(d.getDate() - d.getDay());
-            return d;
+            if (mobileWeekdayHeaders) {
+                const mCols = mobileWeekdayHeaders.children;
+                for (let i = 0; i < mCols.length && i < t.weekdays.length; i++) {
+                    mCols[i].textContent = t.weekdays[i];
+                }
+            }
         }
 
         function formatDateStr(dateObj) {
@@ -421,10 +431,6 @@
                 String(dateObj.getMonth() + 1).padStart(2, '0') + '-' +
                 String(dateObj.getDate()).padStart(2, '0')
             );
-        }
-
-        function formatShortMonthDay(dateObj) {
-            return dateObj.getFullYear() + '/' + (dateObj.getMonth() + 1) + '/' + dateObj.getDate();
         }
 
         function escapeHtml(str) {
@@ -505,6 +511,13 @@
             return aTime.localeCompare(bTime);
         }
 
+        function countEventsOnDate(dateStr) {
+            if (!dateStr) return 0;
+            return eventsData.filter(function(ev) {
+                return ev.start_date && getEventDatePart(ev.start_date) === dateStr;
+            }).length;
+        }
+
         async function fetchEvents() {
             if (!window.supabase || typeof window.supabase.createClient !== 'function') {
                 console.warn('Supabase SDK 尚未載入，先顯示空月曆');
@@ -538,15 +551,15 @@
         }
 
         function renderCalendar() {
+            const headingText = formatMonthHeading(currentYear, currentMonth);
             const titleEl = document.getElementById('currentMonthTitle');
+            const mobileMonthTitleEl = document.getElementById('mobileMonthTitle');
             const gridEl = document.getElementById('calendarGrid');
-            if (titleEl && gridEl) {
-                if (currentLang === 'zh') {
-                    titleEl.textContent = currentYear + '年 ' + (currentMonth + 1) + '月';
-                } else {
-                    const enMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-                    titleEl.textContent = enMonths[currentMonth] + ' ' + currentYear;
-                }
+
+            if (titleEl) titleEl.textContent = headingText;
+            if (mobileMonthTitleEl) mobileMonthTitleEl.textContent = headingText;
+
+            if (gridEl) {
                 gridEl.innerHTML = '';
 
                 const firstDayIndex = new Date(currentYear, currentMonth, 1).getDay();
@@ -574,42 +587,38 @@
             }
 
             syncMobileDateInput();
-            renderMobileWeeklyView();
+            renderMobileMonthlyView();
         }
 
         function syncMobileDateInput() {
             const inputEl = document.getElementById('mobileDateJumpInput');
             if (inputEl) {
-                inputEl.value = selectedMobileDateStr || formatDateStr(currentWeekStart);
+                inputEl.value = selectedMobileDateStr;
             }
         }
 
-        function changeWeek(deltaWeeks) {
-            currentWeekStart = new Date(
-                currentWeekStart.getFullYear(),
-                currentWeekStart.getMonth(),
-                currentWeekStart.getDate() + deltaWeeks * 7
-            );
-            const selParts = selectedMobileDateStr.split('-').map(Number);
-            const selDate = new Date(selParts[0], (selParts[1] || 1) - 1, selParts[2] || 1);
-            selDate.setDate(selDate.getDate() + deltaWeeks * 7);
-            selectedMobileDateStr = formatDateStr(selDate);
-            saveViewState();
-            syncMobileDateInput();
-            renderMobileWeeklyView();
-        }
-
-        function selectMobileDay(dateStr) {
+        function selectMobileDay(dateStr, yearVal, monthIdx) {
+            if (!dateStr) return;
             selectedMobileDateStr = dateStr;
-            mobileShowWholeWeek = false;
+            if (typeof yearVal === 'number' && typeof monthIdx === 'number') {
+                currentYear = yearVal;
+                currentMonth = monthIdx;
+            } else {
+                const parts = dateStr.split('-').map(Number);
+                if (parts.length === 3) {
+                    currentYear = parts[0];
+                    currentMonth = parts[1] - 1;
+                }
+            }
             saveViewState();
             syncMobileDateInput();
-            renderMobileWeeklyView();
-        }
-
-        function toggleMobileWholeWeek() {
-            mobileShowWholeWeek = !mobileShowWholeWeek;
-            renderMobileWeeklyView();
+            renderMobileMonthlyView();
+            const headingEl = document.getElementById('currentMonthTitle');
+            if (headingEl) headingEl.textContent = formatMonthHeading(currentYear, currentMonth);
+            const agendaEl = document.getElementById('mobileAgendaSection');
+            if (agendaEl) {
+                agendaEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
         }
 
         function jumpToMobileDate(dateValue) {
@@ -617,111 +626,113 @@
             const parts = dateValue.split('-').map(Number);
             if (parts.length !== 3) return;
             const picked = new Date(parts[0], parts[1] - 1, parts[2]);
-            currentWeekStart = getSundayOfWeek(picked);
+            if (isNaN(picked.getTime())) return;
+            currentYear = picked.getFullYear();
+            currentMonth = picked.getMonth();
             selectedMobileDateStr = formatDateStr(picked);
-            mobileShowWholeWeek = false;
             saveViewState();
             if (mobileSearchKeyword) {
                 clearMobileSearch();
                 return;
             }
-            renderMobileWeeklyView();
+            renderCalendar();
         }
 
-        function resetToCurrentWeek() {
+        function resetToToday() {
             const now = new Date();
-            currentWeekStart = getSundayOfWeek(now);
+            currentYear = now.getFullYear();
+            currentMonth = now.getMonth();
             selectedMobileDateStr = formatDateStr(now);
-            mobileShowWholeWeek = false;
             saveViewState();
             syncMobileDateInput();
             if (mobileSearchKeyword) {
                 clearMobileSearch();
                 return;
             }
-            renderMobileWeeklyView();
+            renderCalendar();
         }
 
         function handleMobileSearch(val) {
             mobileSearchKeyword = String(val || '').trim().toLowerCase();
-            renderMobileWeeklyView();
+            renderMobileMonthlyView();
         }
 
         function clearMobileSearch() {
             mobileSearchKeyword = '';
             const searchInput = document.getElementById('mobileSearchInput');
             if (searchInput) searchInput.value = '';
-            renderMobileWeeklyView();
+            renderMobileMonthlyView();
         }
 
-        function buildWeekStripHtml(weekStartObj, activeDateStr, isWholeWeekMode, showEventBadges) {
-            const t = TEXTS[currentLang];
-            const weekNames = t.weekdays;
-            const weekDates = [];
-            for (let i = 0; i < 7; i++) {
-                weekDates.push(new Date(
-                    weekStartObj.getFullYear(),
-                    weekStartObj.getMonth(),
-                    weekStartObj.getDate() + i
-                ));
+        function buildMonthGridHtml(yearVal, monthIdx, activeDateStr) {
+            const firstDayIndex = new Date(yearVal, monthIdx, 1).getDay();
+            const totalDays = new Date(yearVal, monthIdx + 1, 0).getDate();
+            const prevYear = monthIdx === 0 ? yearVal - 1 : yearVal;
+            const prevMonth = monthIdx === 0 ? 11 : monthIdx - 1;
+            const nextYear = monthIdx === 11 ? yearVal + 1 : yearVal;
+            const nextMonth = monthIdx === 11 ? 0 : monthIdx + 1;
+            const prevTotalDays = new Date(yearVal, monthIdx, 0).getDate();
+
+            const cells = [];
+
+            for (let i = firstDayIndex; i > 0; i--) {
+                const dNum = prevTotalDays - i + 1;
+                const dStr = prevYear + '-' + String(prevMonth + 1).padStart(2, '0') + '-' + String(dNum).padStart(2, '0');
+                const cnt = countEventsOnDate(dStr);
+                cells.push({ dayNum: dNum, dateStr: dStr, year: prevYear, month: prevMonth, otherMonth: true, count: cnt });
             }
 
-            return weekDates.map(function(dObj, idx) {
-                const dStr = formatDateStr(dObj);
-                const dayCount = showEventBadges
-                    ? eventsData.filter(function(ev) {
-                        return ev.start_date && getEventDatePart(ev.start_date) === dStr;
-                    }).length
-                    : 0;
-                const isSelected = !isWholeWeekMode && dStr === activeDateStr;
+            for (let day = 1; day <= totalDays; day++) {
+                const dStr = yearVal + '-' + String(monthIdx + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+                const cnt = countEventsOnDate(dStr);
+                cells.push({ dayNum: day, dateStr: dStr, year: yearVal, month: monthIdx, otherMonth: false, count: cnt });
+            }
+
+            const targetCount = cells.length <= 35 ? 35 : 42;
+            let nextDay = 1;
+            while (cells.length < targetCount) {
+                const dStr = nextYear + '-' + String(nextMonth + 1).padStart(2, '0') + '-' + String(nextDay).padStart(2, '0');
+                const cnt = countEventsOnDate(dStr);
+                cells.push({ dayNum: nextDay, dateStr: dStr, year: nextYear, month: nextMonth, otherMonth: true, count: cnt });
+                nextDay++;
+            }
+
+            return cells.map(function(c) {
+                const isSelected = c.dateStr === activeDateStr;
+                const baseClass = isSelected
+                    ? 'bg-indigo-900 text-white border-indigo-950 shadow-sm'
+                    : (c.otherMonth
+                        ? 'bg-[#f4f1ea]/55 text-slate-400 border-slate-200/70'
+                        : 'bg-white/85 text-indigo-950 border-indigo-900/15 hover:border-indigo-900/40');
+
+                const countBadge = c.count > 0
+                    ? '<span class="mt-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold leading-none ' +
+                        (isSelected ? 'bg-white text-indigo-950' : 'bg-indigo-900 text-white') + '">' +
+                        c.count +
+                      '</span>'
+                    : '<span class="mt-1 h-[18px] block"></span>';
 
                 return (
-                    '<button type="button" onclick="selectMobileDay(\'' + dStr + '\')" ' +
-                        'class="flex flex-col items-center py-2 px-1 rounded-xl border transition cursor-pointer ' +
-                        (isSelected
-                            ? 'bg-indigo-900 text-white border-indigo-950 shadow-sm'
-                            : ('bg-white/85 text-slate-700 ' + (dayCount > 0 ? 'border-indigo-900/25' : 'border-indigo-900/15'))) +
-                    '">' +
-                        '<span class="text-[11px] font-medium ' + (isSelected ? 'text-indigo-100' : 'text-slate-500') + '">' + weekNames[idx] + '</span>' +
-                        '<span class="text-xs font-bold mt-0.5 ' + (isSelected ? 'text-white' : 'text-indigo-950') + '">' + dObj.getDate() + '</span>' +
-                        '<span class="mt-1 h-4 flex items-center justify-center">' +
-                            (dayCount > 0
-                                ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full ' + (isSelected ? 'bg-white text-indigo-950' : 'bg-indigo-900 text-white') + '">' + dayCount + '</span>'
-                                : '<span class="w-1 h-1 rounded-full bg-transparent"></span>') +
-                        '</span>' +
+                    '<button type="button" onclick="selectMobileDay(\'' + c.dateStr + '\', ' + c.year + ', ' + c.month + ')" ' +
+                        'class="min-h-[48px] py-1 px-0.5 rounded-lg border flex flex-col items-center justify-between transition cursor-pointer ' + baseClass + '">' +
+                        '<span class="text-[11px] font-bold leading-tight ' + (isSelected ? 'text-white' : (c.otherMonth ? 'text-slate-400' : 'text-indigo-950/85')) + '">' + c.dayNum + '</span>' +
+                        countBadge +
                     '</button>'
                 );
             }).join('');
         }
 
-        function renderMobileWeeklyView() {
+        function renderMobileMonthlyView() {
             const t = TEXTS[currentLang];
-            const rangeTitleEl = document.getElementById('mobileWeekRangeTitle');
-            const stripEl = document.getElementById('mobileWeekStrip');
+            const headerRowEl = document.getElementById('mobileMonthHeaderRow');
+            const gridEl = document.getElementById('mobileMonthGrid');
             const agendaTitleEl = document.getElementById('mobileWeeklyAgendaTitle');
-            const wholeWeekBtn = document.getElementById('mobileShowWholeWeekBtn');
             const clearSearchBtn = document.getElementById('mobileClearSearchBtn');
             const listEl = document.getElementById('mobileWeeklyEventList');
-            if (!rangeTitleEl || !stripEl || !agendaTitleEl || !listEl) return;
-
-            const weekDates = [];
-            for (let i = 0; i < 7; i++) {
-                weekDates.push(new Date(
-                    currentWeekStart.getFullYear(),
-                    currentWeekStart.getMonth(),
-                    currentWeekStart.getDate() + i
-                ));
-            }
-
-            const startShort = formatShortMonthDay(weekDates[0]);
-            const endShort = (weekDates[6].getMonth() + 1) + '/' + weekDates[6].getDate();
-            rangeTitleEl.textContent = startShort + ' - ' + endShort;
-
-            const weekDateStrSet = new Set(weekDates.map(formatDateStr));
+            if (!gridEl || !agendaTitleEl || !listEl) return;
 
             if (mobileSearchKeyword) {
-                stripEl.classList.add('hidden');
-                if (wholeWeekBtn) wholeWeekBtn.classList.add('hidden');
+                if (headerRowEl) headerRowEl.classList.add('hidden');
                 if (clearSearchBtn) clearSearchBtn.classList.remove('hidden');
 
                 const matchedEvents = eventsData
@@ -756,41 +767,10 @@
                 return;
             }
 
-            stripEl.classList.remove('hidden');
-            if (wholeWeekBtn) {
-                wholeWeekBtn.classList.remove('hidden');
-                wholeWeekBtn.textContent = mobileShowWholeWeek ? t.showDayOnly : t.showWholeWeek;
-            }
+            if (headerRowEl) headerRowEl.classList.remove('hidden');
             if (clearSearchBtn) clearSearchBtn.classList.add('hidden');
 
-            stripEl.innerHTML = buildWeekStripHtml(currentWeekStart, selectedMobileDateStr, mobileShowWholeWeek, true);
-
-            if (mobileShowWholeWeek) {
-                const weekEvents = eventsData
-                    .filter(function(ev) {
-                        if (!ev.start_date) return false;
-                        const evDate = getEventDatePart(ev.start_date);
-                        return weekDateStrSet.has(evDate);
-                    })
-                    .sort(compareEventsByStartTime);
-
-                agendaTitleEl.textContent = currentLang === 'zh'
-                    ? ('本週演出（' + startShort + ' - ' + endShort + '，共 ' + weekEvents.length + ' 場）')
-                    : ('This Week (' + startShort + ' - ' + endShort + ', ' + weekEvents.length + ')');
-
-                if (weekEvents.length === 0) {
-                    listEl.innerHTML =
-                        '<div class="rounded-xl bg-white/80 border border-indigo-900/15 p-4 text-xs text-slate-500 text-center">' +
-                        t.noWeekEvent +
-                        '</div>';
-                    return;
-                }
-
-                listEl.innerHTML = weekEvents.map(function(ev) {
-                    return renderMobileEventCard(ev, false);
-                }).join('');
-                return;
-            }
+            gridEl.innerHTML = buildMonthGridHtml(currentYear, currentMonth, selectedMobileDateStr);
 
             const dayEvents = eventsData
                 .filter(function(ev) {
@@ -815,7 +795,7 @@
             }).join('');
         }
 
-        function renderMobileEventCard(ev, showJumpToWeekBtn) {
+        function renderMobileEventCard(ev, showJumpToDateBtn) {
             const t = TEXTS[currentLang];
             const title = escapeHtml(ev.title || '');
             const cleanLineup = stripScheduleMarkers(ev.lineup || '');
@@ -835,8 +815,8 @@
                 })
                 .join('');
 
-            const jumpBtnHtml = showJumpToWeekBtn && startDatePart
-                ? '<button type="button" onclick="jumpToMobileDate(\'' + escapeHtml(startDatePart) + '\')" class="px-3 py-2 bg-indigo-900/10 hover:bg-indigo-900/20 text-indigo-950 text-xs font-semibold rounded-lg transition whitespace-nowrap">' + t.jumpToWeekBtn + '</button>'
+            const jumpBtnHtml = showJumpToDateBtn && startDatePart
+                ? '<button type="button" onclick="selectMobileDay(\'' + escapeHtml(startDatePart) + '\')" class="px-3 py-2 bg-indigo-900/10 hover:bg-indigo-900/20 text-indigo-950 text-xs font-semibold rounded-lg transition whitespace-nowrap">' + t.jumpToDateBtn + '</button>'
                 : '';
 
             const introBtnHtml = safeIntroUrl
@@ -969,25 +949,6 @@
             }
             saveViewState();
             renderCalendar();
-        }
-
-        let mobileSwipeStartX = 0;
-        const mobileStripEl = document.getElementById('mobileWeekStrip');
-        if (mobileStripEl) {
-            mobileStripEl.addEventListener('touchstart', function(e) {
-                mobileSwipeStartX = e.changedTouches[0].screenX;
-            }, { passive: true });
-
-            mobileStripEl.addEventListener('touchend', function(e) {
-                const diffX = e.changedTouches[0].screenX - mobileSwipeStartX;
-                if (Math.abs(diffX) > 45) {
-                    if (diffX < 0) {
-                        changeWeek(1);
-                    } else {
-                        changeWeek(-1);
-                    }
-                }
-            }, { passive: true });
         }
 
         document.addEventListener('visibilitychange', function() {

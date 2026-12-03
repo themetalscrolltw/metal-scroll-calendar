@@ -327,15 +327,17 @@
             return false;
         }
 
-        // 比對潛在重複投遞（同日同名、同日同場地且陣容重疊，或同名同日／異動重送）
-        function detectDuplicateMatches(targetEv, poolEvents) {
+        // 僅比對未在垃圾桶內的場次（同日同名、同日同場地且陣容重疊，或同名同日／異動重送）
+        function detectDuplicateMatches(targetEv, activePoolEvents) {
+            if (targetEv.status === 'deleted') return [];
             const matches = [];
             const tTitle = normalizeComparableText(targetEv.title);
             const tStart = parseStartDateParts(targetEv.start_date);
             const tVenue = normalizeComparableText(targetEv.mp_venues && targetEv.mp_venues.name);
             const tBands = getBandSet(targetEv.lineup);
 
-            poolEvents.forEach(function(other) {
+            activePoolEvents.forEach(function(other) {
+                if (other.status === 'deleted') return;
                 if (String(other.id) === String(targetEv.id)) return;
                 const oTitle = normalizeComparableText(other.title);
                 const oStart = parseStartDateParts(other.start_date);
@@ -359,7 +361,7 @@
                 }
 
                 if (reason) {
-                    const statusLabel = other.status === 'published' ? '已上線' : (other.status === 'deleted' ? '垃圾桶' : '審核中');
+                    const statusLabel = other.status === 'published' ? '已上線' : '審核中';
                     matches.push({
                         id: other.id,
                         title: other.title || '未命名活動',
@@ -498,10 +500,10 @@
                 }
             }
 
-            // 計算重複投遞警示（以非垃圾桶或全體資料比對，避免漏抓舊場次）
+            // 僅針對未在垃圾桶內的活動互相進行重複投遞比對
             const dupMap = new Map();
-            allEvents.forEach(function(ev) {
-                const matches = detectDuplicateMatches(ev, allEvents);
+            activeList.forEach(function(ev) {
+                const matches = detectDuplicateMatches(ev, activeList);
                 if (matches.length > 0) {
                     dupMap.set(String(ev.id), matches);
                 }
@@ -509,7 +511,7 @@
 
             const pendingCount = activeList.filter(ev => ev.status === 'pending').length;
             const publishedCount = activeList.filter(ev => ev.status === 'published').length;
-            const activeDupCount = activeList.filter(ev => dupMap.has(String(ev.id))).length;
+            const activeDupCount = dupMap.size;
 
             document.getElementById('countAll').textContent = activeList.length;
             document.getElementById('countPending').textContent = pendingCount;
@@ -581,7 +583,7 @@
             list.forEach(ev => {
                 const isPublished = ev.status === 'published';
                 const isDeleted = ev.status === 'deleted';
-                const dupMatches = dupMap.get(String(ev.id)) || [];
+                const dupMatches = !isDeleted ? (dupMap.get(String(ev.id)) || []) : [];
                 const isDuplicate = dupMatches.length > 0;
 
                 const venueText = ev.mp_venues

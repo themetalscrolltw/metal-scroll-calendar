@@ -22,7 +22,7 @@ const KEYWORDS_FOR_SEARCH = ['metal', '金屬', 'hardcore', '硬核', 'djent', '
 
 export const DEFAULT_SOURCES = [
     {
-        id: 'kktix', name: 'KKTIX', home: 'https://kktix.com', enabled: true,
+        id: 'kktix', name: 'KKTIX', home: 'https://kktix.com', enabled: false, note: '2026-12 試跑：網站對 GitHub 機器回 403（拒絕），先關閉，不繞過',
         listUrls: (today) => KEYWORDS_FOR_SEARCH.map((kw) =>
             'https://kktix.com/events?search=' + encodeURIComponent(kw) + '&start_at=' + encodeURIComponent(today.replace(/-/g, '/'))),
         linkPattern: /^https?:\/\/[a-z0-9-]+\.kktix\.cc\/events\/[A-Za-z0-9_-]+$/i,
@@ -190,7 +190,214 @@ function ldPerformers(ld) {
     return [].concat(p).map((x) => clean(typeof x === 'string' ? x : x && x.name, 60)).filter(Boolean).slice(0, 20);
 }
 
-export function buildCandidate(pageUrl, source, page, ai, todayStr) {
+const LOC_LABEL = '(?:活動地點|地點|場地|Venue|Location)(?:\\s*(?:Venue|Location))?';
+const LOC_SEP = '\\s*[:：｜|]\\s*';
+const LOC_STOP = '(?=\\s{2,}|\\s*(?:日期|時間|票價|售票|演出|主辦|費用|入場|開演|開場|Date\\b|Time\\b|Price\\b|DOORS|Doors|START|Start|Tickets|活動地點|地點|場地|(?:Venue|Location)\\s*[:：｜|])|$)';
+
+// 內建場地 → 縣市。每一筆 [縣市, 標準名稱, 別名…]（標準名稱就是會寫進場地資料的名字）
+// 主體是站長提供的全台場館名單；最後一段「補充」是我另外有把握的場館。
+// 原則：寧可少收也不亂收。單獨寫短名稱（例如「PIPE」）只接受完全相同；名稱夠長（中文 4 字／英文 6 字以上）才允許「包含」。
+export const BUILTIN_RAW = [
+    // ================= 台北市 =================
+    ['台北市', '台北大巨蛋', 'Taipei Dome', '大巨蛋'],
+    ['台北市', '南港展覽館', 'Nangang Exhibition Center', 'TaiNEX'],
+    ['台北市', '台北小巨蛋', 'Taipei Arena', '小巨蛋'],
+    ['台北市', '台大體育館', '台大綜合體育館'],
+    ['台北市', '天母體育館'],
+    ['台北市', '台北流行音樂中心', 'Taipei Music Center', 'Taipei Pop Music Center', '北流'],
+    ['台北市', 'TICC國際會議中心', 'TICC', '台北國際會議中心', 'Taipei International Convention Center'],
+    ['台北市', 'Legacy TERA', 'Legacy Tera'],
+    ['台北市', 'Legacy Max', 'Legacy MAX'],
+    ['台北市', 'Legacy Taipei', 'Legacy 台北', '傳 音樂展演空間 台北'],
+    ['台北市', '台北中山堂', '中山堂 台北', 'Taipei Zhongshan Hall'],
+    ['台北市', 'Breeze MEGA studio D+E廳', 'Breeze MEGA studio', 'MEGA studio'],
+    ['台北市', 'Westar'],
+    ['台北市', '花漾Hana Space', '花漾 Hana Space', 'Hana Space', '花漾'],
+    ['台北市', 'CORNER MAX', 'Corner Max'],
+    ['台北市', 'SUB Livehouse', 'SUB Live House', 'SUB Live'],
+    ['台北市', '三創 Clapper Studio', 'Clapper Studio', 'Clapper'],
+    ['台北市', '月犬 MOONDOG', 'MOONDOG', '月犬'],
+    ['台北市', 'The Wall 公館', 'THE WALL', 'The Wall', 'The Wall Live House', 'THE WALL Live House', '公館 The Wall', '這牆 The Wall'],
+    ['台北市', 'Corner House'],
+    ['台北市', 'Nuzone'],
+    ['台北市', '西門河岸留言', '河岸留言', '河岸留言 西門紅樓展演館', '河岸留言西門', 'Riverside Cafe', 'Riverside Live House'],
+    ['台北市', '典空間'],
+    ['台北市', '杰克音樂 Jack\'s Studio', '杰克音樂', 'Jack\'s Studio', 'Jacks Studio', 'Jack Studio', 'Jack’s Studio'],
+    ['台北市', '台大後門咖啡'],
+    ['台北市', 'PIPE Live Music', 'PIPE', 'Pipe Live Music'],
+    ['台北市', '樂悠悠之口 光復南', '樂悠悠之口'],
+    ['台北市', '北流卡夫卡', '北流 卡夫卡'],
+    ['台北市', '野地方 Wild Lab', '野地方', 'Wild Lab'],
+    ['台北市', '凝聚力展演空間'],
+    ['台北市', 'Revolver', 'Revolver Taipei'],
+    ['台北市', '女巫店', '女巫店 Witch House'],
+    ['台北市', 'Legacy mini @ amba', 'Legacy mini', 'Legacy Mini'],
+    ['台北市', '北流 Livehouse D', '北流 Live House D'],
+    ['台北市', '濕地Venue B1', '濕地 Venue B1', '濕地Venue', '濕地 Venue'],
+    ['台北市', 'Music corner 角落音樂餐廳', '角落音樂餐廳', 'Music Corner'],
+    ['台北市', '台北月見ル君想フ', '月見ル君想フ', '月見ル'],
+    ['台北市', '月讀館 貝洛音樂中心', '月讀館', '貝洛音樂中心'],
+    ['台北市', '內湖Outland', '內湖 Outland', 'Outland'],
+    ['台北市', '齊人藝術 Qiren Arts Studio', '齊人藝術', 'Qiren Arts Studio'],
+    // ================= 新北市 =================
+    ['新北市', '新北工商展覽中心'],
+    ['新北市', '新莊體育館', 'Xinzhuang Gymnasium'],
+    ['新北市', 'Zepp New Taipei', 'Zepp 新北'],
+    ['新北市', '時藝劇場'],
+    ['新北市', 'Clash New Taipei', 'Clash 新北'],
+    // ================= 基隆市 =================
+    ['基隆市', '基隆表演藝術中心 演藝廳', '基隆表演藝術中心'],
+    ['基隆市', '基隆島風音樂空間', '島風音樂空間', '基隆 島風'],
+    // ================= 桃園市 =================
+    ['桃園市', '林口體育館'],
+    ['桃園市', '樂天桃園棒球場', '桃園國際棒球場', 'Taoyuan International Baseball Stadium', 'Rakuten Taoyuan Baseball Stadium'],
+    ['桃園市', '桃園展演中心'],
+    ['桃園市', '中壢藝術館'],
+    ['桃園市', 'ThERE 音樂展演空間', 'There 音樂展演空間', 'ThERE Live House'],
+    // ================= 新竹市 / 新竹縣 / 苗栗縣 =================
+    ['新竹市', '新竹市文化局演藝廳'],
+    ['新竹市', '風 livehouse', '風 Live House', '風Livehouse'],
+    ['新竹市', '弥聲 Mixing Studio', '弥聲'],
+    ['新竹縣', '新竹縣政府文化局演藝廳'],
+    ['苗栗縣', '苗栗縣苗北藝文中心', '苗北藝文中心'],
+    ['苗栗縣', '苗栗縣政府文化觀光局中正堂', '苗栗縣中正堂'],
+    // ================= 台中市 =================
+    ['台中市', '臺中洲際棒球場', '台中洲際棒球場', '洲際棒球場', 'Taichung Intercontinental Baseball Stadium'],
+    ['台中市', '臺中國家歌劇院', '台中國家歌劇院', 'National Taichung Theater', 'Taichung National Theater'],
+    ['台中市', '台中中山堂', '臺中中山堂', 'Taichung Zhongshan Hall'],
+    ['台中市', 'Legacy Taichung 傳 音樂展演空間', 'Legacy Taichung', 'Legacy 台中', 'Legacy Taichung 傳'],
+    ['台中市', '迴響音樂藝文展演空間', '迴響音樂展演空間', 'SOUND Live House', 'SOUND LIVE HOUSE', '迴響'],
+    ['台中市', '玩劇島小劇場 Little Play', '玩劇島小劇場', '玩劇島', 'Little Play'],
+    ['台中市', '群島藝術園區'],
+    ['台中市', '浮現空間 Emerge Space', '浮現空間', 'Emerge Space', '浮現'],
+    ['台中市', '圓滿戶外劇場'],
+    // ================= 彰化縣 / 南投縣 / 雲林縣 =================
+    ['彰化縣', '彰化縣立體育館', '彰化縣體育館'],
+    ['彰化縣', '彰化演藝廳'],
+    ['彰化縣', '員林演藝廳'],
+    ['南投縣', '南投縣政府文化局演藝廳'],
+    ['雲林縣', '雲林表演廳'],
+    ['雲林縣', '北港文化中心家湖表演廳', '北港文化中心'],
+    // ================= 嘉義市 / 嘉義縣 =================
+    ['嘉義市', '嘉義市政府文化局音樂廳', '嘉義市音樂廳'],
+    ['嘉義市', '嘉義文創園區 展演空間', '嘉義文創園區'],
+    ['嘉義縣', '嘉義縣表演藝術中心'],
+    // ================= 台南市 =================
+    ['台南市', '大臺南會展中心', '大台南會展中心'],
+    ['台南市', '臺南文化中心 演藝廳', '台南文化中心 演藝廳', '臺南文化中心', '台南文化中心'],
+    ['台南市', '台江文化中心 演藝廳', '台江文化中心'],
+    ['台南市', '新營文化中心 演藝廳', '新營文化中心'],
+    ['台南市', 'TCRC Livehouse', 'TCRC Live House', 'TCRC', 'TCRC 前科累累', '前科累累俱樂部'],
+    ['台南市', 'Seety 新城視展演空間', 'Seety', '新城視展演空間'],
+    ['台南市', '夢想田音樂館'],
+    // ================= 高雄市 =================
+    ['高雄市', '高雄世運主場館（國家體育場）', '高雄世運主場館', '國家體育場', '世運主場館', 'Kaohsiung National Stadium'],
+    ['高雄市', '高雄巨蛋', 'Kaohsiung Arena'],
+    ['高雄市', '高雄流行音樂中心 海音館', '海音館'],
+    ['高雄市', '高雄流行音樂中心 LIVE HOUSE D', '高雄流行音樂中心 Live House D'],
+    ['高雄市', '高雄流行音樂中心 音浪塔空間', '音浪塔空間', '音浪塔'],
+    ['高雄市', '高雄流行音樂中心', 'Kaohsiung Music Center', '高流'],
+    ['高雄市', '衛武營國家藝術文化中心 音樂廳', '衛武營 音樂廳'],
+    ['高雄市', '衛武營國家藝術文化中心 歌劇院', '衛武營 歌劇院'],
+    ['高雄市', '衛武營國家藝術文化中心', '衛武營', 'Weiwuying', 'National Kaohsiung Center for the Arts'],
+    ['高雄市', '高雄市文化中心 至德堂', '高雄市文化中心', '至德堂'],
+    ['高雄市', '高雄市音樂館'],
+    ['高雄市', '大東文化藝術中心 演藝廳', '大東文化藝術中心', 'Dadong Arts Center', 'Dadong Arts Centre'],
+    ['高雄市', 'LIVE WAREHOUSE 大庫', 'LIVE WAREHOUSE 大庫'],
+    ['高雄市', 'LIVE WAREHOUSE 小庫'],
+    ['高雄市', 'LIVE WAREHOUSE', 'Live Warehouse'],
+    ['高雄市', '洛克音樂藝文展演空間 Rock Music Live House', '洛克音樂藝文展演空間', 'Rock Music Live House', '洛克音樂'],
+    ['高雄市', '百樂門酒館 Paramount Bar', '百樂門酒館', 'Paramount Bar'],
+    ['高雄市', '駁二 BANANA 音樂館', 'BANANA 音樂館', '駁二 Banana'],
+    ['高雄市', '藍色狂想音樂餐廳', '藍色狂想'],
+    ['高雄市', 'On Air 播放吧音樂餐廳', 'On Air', '播放吧'],
+    // ================= 屏東縣 / 宜蘭縣 / 花蓮縣 / 台東縣 =================
+    ['屏東縣', '屏東演藝廳'],
+    ['屏東縣', '屏東藝術館'],
+    ['宜蘭縣', '宜蘭演藝廳'],
+    ['宜蘭縣', '羅東文化工場 棚架廣場', '羅東文化工場'],
+    ['宜蘭縣', '中興文化創意園區 興創館', '興創館'],
+    ['花蓮縣', '花蓮縣文化局演藝堂', '花蓮縣文化局'],
+    ['花蓮縣', '花蓮文化創意產業園區 展演空間', '花蓮文化創意產業園區', '花蓮文創園區', 'Hualien Cultural and Creative Industries Park'],
+    ['台東縣', '臺東藝文中心 演藝廳', '台東藝文中心 演藝廳', '臺東藝文中心', '台東藝文中心'],
+    ['台東縣', '就藝會（臺東表演藝術創生基地）', '就藝會'],
+    ['台東縣', 'Le Ark 藝術展演中心', 'Le Ark'],
+    // ================= 補充（不在站長名單、但我有把握的場館） =================
+    ['台北市', '地下社會', 'Underworld', '地下社會 Underworld'],
+    ['台北市', '海邊的卡夫卡'],
+    ['台北市', '樹樂集'],
+    ['台北市', '陰府門'],
+    ['台北市', '華山1914文化創意產業園區', '華山文創園區', '華山1914'],
+    ['台北市', '松山文創園區'],
+    ['台北市', '國父紀念館'],
+    ['高雄市', 'ATT Livehouse', 'ATT Live House'],
+    ['高雄市', '子宮藝文展演空間'],
+    ['台南市', 'Room335', 'Room 335'],
+    ['宜蘭縣', 'Super 28 Live House', 'Super28 Live House'],
+    ['台東縣', '鐵花村', '鐵花村音樂聚落', 'Tiehua Music Village'],
+];
+export const BUILTIN_VENUES = BUILTIN_RAW.flatMap(([county, ...names]) => names.map((name) => ({ name, county, canon: names[0] })));
+
+// 「開演 20:30」「開演START 2030」→ "20:30"；找不到回傳 null
+export function findStartTime(text) {
+    const m = String(text || '').match(/(?:開演|START|Start)\s*[:：]?\s*(?:START)?\s*(\d{1,2}):?(\d{2})/);
+    if (!m) return null;
+    const h = Number(m[1]), mi = Number(m[2]);
+    if (h > 23 || mi > 59) return null;
+    return `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
+}
+
+// 一頁有多個「地點」＝巡迴：每個地點各自帶一個日期，才拆成多站；缺日期就整頁交給人工
+function parseStops(text, todayStr) {
+    const t = String(text || '').slice(0, 6000);
+    const re = new RegExp(LOC_LABEL + LOC_SEP + '([^\\n\\r]{2,60}?)' + LOC_STOP, 'g');
+    const hits = [...t.matchAll(re)];
+    const stops = [];
+    const seenKey = new Set();
+    for (let i = 0; i < hits.length; i++) {
+        const block = t.slice(hits[i].index, i + 1 < hits.length ? hits[i + 1].index : hits[i].index + 500);
+        const d = block.match(/(?:日期|Date)\s*[:：｜|]?\s*(?:(20\d{2})\s*[.\/\-年]\s*)?(\d{1,2})\s*[.\/\-月]\s*(\d{1,2})/);
+        if (!d) return null;
+        const year = d[1] ? Number(d[1]) : Number(todayStr.slice(0, 4));
+        const mm = String(d[2]).padStart(2, '0'), dd = String(d[3]).padStart(2, '0');
+        let date = `${year}-${mm}-${dd}`;
+        if (!d[1] && date < todayStr) date = `${year + 1}-${mm}-${dd}`;
+        const guess = clean(hits[i][1], 60);
+        const key = normalizeTitle(guess) + '|' + date;
+        if (seenKey.has(key)) continue;
+        seenKey.add(key);
+        stops.push({ guess, start: { date, time: findStartTime(block) }, n: stops.length + 1 });
+    }
+    return stops.length >= 2 ? stops : null;
+}
+
+// 在「已知場地」清單裡找：名稱相符、而且只對應到一個縣市，才採用
+const words = (x) => ' ' + String(x || '').normalize('NFKC').toLowerCase().replace(/臺/g, '台').replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + ' ';
+
+function matchKnownVenue(name, venues, strict = false) {
+    const nk = (x) => normalizeTitle(x).replace(/臺/g, '台');
+    const key = nk(name);
+    if (key.length < 2 || !venues || !venues.length) return null;
+    const keyWords = words(name);
+    const hits = venues.filter((v) => {
+        const k = nk(v.name);
+        if (k.length < 2) return false;
+        if (k === key) return true;
+        if (!strict) return key.includes(k) && k.length >= 3;
+        // 內建名單的「包含」規則：
+        //  - 含中文：至少 4 個字，且整段出現在文字裡
+        //  - 純英文：至少 6 個字元，而且必須是「整個單字」（Outland 不會誤配 Outlandish）
+        if (/[\u4e00-\u9fff]/.test(k)) return k.length >= 4 && key.includes(k);
+        return k.length >= 6 && keyWords.includes(words(v.name));
+    });
+    const counties = new Set(hits.map((v) => findCounty(v.county)).filter(Boolean));
+    if (counties.size !== 1) return null;
+    const best = hits.sort((x, y) => String(y.name).length - String(x.name).length)[0];
+    return { county: [...counties][0], name: best.canon || best.name };
+}
+
+
+export function buildCandidate(pageUrl, source, page, ai, todayStr, knownVenues = [], stop = null) {
     const ld = page.events[0] || null;
     const head = [page.title, page.description, ld && ld.name, ld && ld.description].join('\n');
     const body = page.text.slice(0, 4000);
@@ -201,23 +408,39 @@ export function buildCandidate(pageUrl, source, page, ai, todayStr) {
     const title = clean((ai && ai.title) || (ld && ld.name) || page.title.replace(SITE_SUFFIX, ''), 120);
     if (!title) return { decision: 'skipped_notitle' };
 
-    let start = (ai && ai.start) || parseDateTime(ld && ld.startDate) || findDateInText(page.text.slice(0, 3000), todayStr);
+    // 同一頁出現兩個以上不同的「地點」＝巡迴：拆成一站一筆（由 main 逐站呼叫）
+    if (!stop) {
+        const labelRe = new RegExp(LOC_LABEL + LOC_SEP + '([^\\n\\r]{2,60}?)' + LOC_STOP, 'g');
+        const labelled = new Set([...page.text.slice(0, 6000).matchAll(labelRe)].map((m) => normalizeTitle(m[1])));
+        if (labelled.size >= 2 && !(ld && ld.startDate)) {
+            const stops = parseStops(page.text, todayStr);
+            return stops ? { decision: 'multi', title, stops } : { decision: 'skipped_multi', title };
+        }
+    }
+
+    let start = stop ? stop.start : ((ai && ai.start) || parseDateTime(ld && ld.startDate) || findDateInText(page.text.slice(0, 3000), todayStr));
     if (!start) return { decision: 'skipped_nodate', title };
+    if (!stop && !start.time) { const ft = findStartTime(page.text); if (ft) start = { ...start, time: ft }; }
     if (start.date < todayStr) return { decision: 'skipped_past', title };
     if (start.date > addDays(todayStr, 540)) return { decision: 'skipped_toofar', title };
     let end = (ai && ai.end) || parseDateTime(ld && ld.endDate);
     if (end && end.date < start.date) end = null;
 
-    const loc = ldLocation(ld);
+    const loc = stop ? { name: '', address: '' } : ldLocation(ld);
     let county = (ai && ai.county) || findCounty(loc.address) || findCounty(loc.name);
     let venue = clean((ai && ai.venue) || loc.name, 80);
+    let guess = '';
     if (!county || !venue) {
-        const m = page.text.match(/(?:地點|場地|活動地點|Venue|Location)\s*[:：]\s*([^\n\r]{2,60}?)(?=\s{2,}|\s*(?:日期|時間|票價|售票|主辦|費用|Date\b|Time\b|Price\b)|$)/);
-        const guess = m ? clean(m[1], 60) : '';
+        const m = stop ? null : page.text.match(new RegExp(LOC_LABEL + LOC_SEP + '([^\\n\\r]{2,60}?)' + LOC_STOP));
+        guess = stop ? stop.guess : (m ? clean(m[1], 60) : '');
         if (!county && guess) county = findCounty(guess);
-        if (!venue && guess) venue = clean(guess.replace(/^(台北市|新北市|桃園市|台中市|台南市|高雄市|基隆市|新竹[市縣]|苗栗縣|彰化縣|南投縣|雲林縣|嘉義[市縣]|屏東縣|宜蘭縣|花蓮縣|台東縣|澎湖縣|金門縣|連江縣)\s*/, ''), 80) || guess;
+        if (!venue && guess) venue = clean(guess.replace(/^(台北市|新北市|桃園市|台中市|台南市|高雄市|基隆市|新竹[市縣]|苗栗縣|彰化縣|南投縣|雲林縣|嘉義[市縣]|屏東縣|宜蘭縣|花蓮縣|台東縣|澎湖縣|金門縣|連江縣|新北|台北|桃園|台中|台南|高雄|基隆|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|台東|澎湖)\s*/, ''), 80);
     }
-    if (!county) return { decision: 'skipped_nocounty', title };
+    // 先對照已知場地（你的資料庫 → 內建名單）：對得上就用標準名稱，縣市沒寫也能補上
+    const probe = guess || venue || loc.name;
+    const known = probe ? (matchKnownVenue(probe, knownVenues) || matchKnownVenue(probe, BUILTIN_VENUES, true)) : null;
+    if (known) { venue = known.name; if (!county) county = known.county; }
+    if (!county) return { decision: 'skipped_nocounty', title, venueGuess: guess || venue };
     if (!venue) return { decision: 'skipped_novenue', title };
 
     const lineupList = (ai && ai.lineup && ai.lineup.length ? ai.lineup : ldPerformers(ld));
@@ -227,7 +450,7 @@ export function buildCandidate(pageUrl, source, page, ai, todayStr) {
 
     return {
         decision: 'ok',
-        title,
+        title: stop ? clean(title + '（' + venue + '）', 120) : title,
         lineup: clean(lineup, 400),
         startDate: `${start.date} ${start.time || '00:00'}:00+00`,
         endDate: (end ? end.date : start.date),
@@ -236,7 +459,7 @@ export function buildCandidate(pageUrl, source, page, ai, todayStr) {
         venue,
         keywords: metal.keywords,
         usedAi: !!ai,
-        sourceUrl: pageUrl,
+        sourceUrl: stop && stop.n > 1 ? pageUrl + '#stop' + stop.n : pageUrl,
         sourceName: source.name,
         sourceHome: source.home,
     };
@@ -421,6 +644,9 @@ async function main() {
     const dupKeys = new Set(existing.map((e) =>
         normalizeTitle(e.title) + '|' + normalizeCounty(e.mp_venues && e.mp_venues.county) + '|' + String(e.start_date || '').slice(0, 10)));
 
+    // 資料庫已有的場地（名稱→縣市），用來補「只寫場地名、沒寫縣市」的活動頁
+    const knownVenues = await sbSelectAll('mp_venues', [['select', 'name,county']], 'id.asc');
+
     const stats = {};
     const queue = []; // 待檢查的活動頁
     for (const src of sources) {
@@ -460,36 +686,48 @@ async function main() {
         if (!res.ok) { st.detailFail++; console.warn(`  [${src.name}] 活動頁讀取失敗 ${res.status}：${url}`); continue; } // 失敗不記錄，明天再試
         st.detail++;
         const page = parseHtml(res.text, url);
-        const preliminary = buildCandidate(url, src, page, null, today);
-        let cand = preliminary;
-        // 通過關鍵字初篩（或只差日期／縣市／場地資料）的頁面，才交給 Gemini 補齊，節省額度
-        const aiWorthTrying = ['ok', 'skipped_nodate', 'skipped_nocounty', 'skipped_novenue', 'skipped_notitle'].includes(preliminary.decision);
-        if (env('GEMINI_API_KEY') && aiWorthTrying) {
-            const ai = await geminiExtract(url, page, aiBudget);
-            if (ai) cand = buildCandidate(url, src, page, ai, today);
+        const preliminary = buildCandidate(url, src, page, null, today, knownVenues);
+        let cands;
+        if (preliminary.decision === 'multi') {
+            // 巡迴頁：一站一筆，每站各自判斷日期／場地／縣市
+            cands = preliminary.stops.map((stp) => buildCandidate(url, src, page, null, today, knownVenues, stp));
+        } else {
+            let cand = preliminary;
+            // 通過關鍵字初篩（或只差日期／縣市／場地資料）的頁面，才交給 Gemini 補齊，節省額度
+            const aiWorthTrying = ['ok', 'skipped_nodate', 'skipped_nocounty', 'skipped_novenue', 'skipped_notitle'].includes(preliminary.decision);
+            if (env('GEMINI_API_KEY') && aiWorthTrying) {
+                const ai = await geminiExtract(url, page, aiBudget);
+                if (ai) cand = buildCandidate(url, src, page, ai, today, knownVenues);
+            }
+            cands = [cand];
         }
-        if (cand.decision === 'not_metal') { st.notMetal++; await markSeen(url, src.id, 'not_metal', page.title); continue; }
-        if (cand.decision !== 'ok') {
-            st.skipped++;
-            skippedList.push(`${cand.decision}：${cand.title || page.title} ${url}`);
-            await markSeen(url, src.id, cand.decision, cand.title || page.title);
-            continue;
-        }
-        const key = normalizeTitle(cand.title) + '|' + normalizeCounty(cand.county) + '|' + cand.startDateOnly;
-        if (dupKeys.has(key)) { st.dup++; await markSeen(url, src.id, 'duplicate', cand.title); continue; }
-        dupKeys.add(key);
-        console.log(`  ✔ [${src.name}] ${cand.startDateOnly} ${cand.county} ${cand.venue}｜${cand.title}${cand.usedAi ? '（Gemini 整理）' : ''}`);
-        if (!DRY_RUN) {
-            try {
-                await insertCandidate(cand);
-                await markSeen(url, src.id, 'inserted', cand.title);
-            } catch (err) {
-                console.error('  寫入失敗：' + err.message);
+        let pageDecision = null;
+        for (const cand of cands) {
+            if (cand.decision === 'not_metal') { st.notMetal++; pageDecision = pageDecision || 'not_metal'; continue; }
+            if (cand.decision !== 'ok') {
+                st.skipped++;
+                skippedList.push(`${cand.decision}：${cand.title || page.title}${cand.venueGuess ? '｜場地：' + cand.venueGuess : ''} ${url}`);
+                pageDecision = pageDecision || cand.decision;
                 continue;
             }
+            const key = normalizeTitle(cand.title) + '|' + normalizeCounty(cand.county) + '|' + cand.startDateOnly;
+            if (dupKeys.has(key)) { st.dup++; pageDecision = pageDecision || 'duplicate'; continue; }
+            dupKeys.add(key);
+            console.log(`  ✔ [${src.name}] ${cand.startDateOnly} ${cand.county} ${cand.venue}｜${cand.title}${cand.usedAi ? '（Gemini 整理）' : ''}`);
+            if (!DRY_RUN) {
+                try {
+                    await insertCandidate(cand);
+                } catch (err) {
+                    console.error('  寫入失敗：' + err.message);
+                    continue;
+                }
+            }
+            st.inserted++;
+            inserted.push(cand);
+            pageDecision = 'inserted';
         }
-        st.inserted++;
-        inserted.push(cand);
+        const first = cands[0] || {};
+        await markSeen(url, src.id, pageDecision || first.decision || 'skipped', first.title || page.title);
     }
 
     // ---------- 結果摘要 ----------
@@ -499,7 +737,7 @@ async function main() {
     }
     const summary = lines.join('\n');
     console.log('\n' + summary);
-    if (skippedList.length) console.log('\n被略過的場次（缺少日期／縣市／場地，請必要時手動投稿）：\n' + skippedList.slice(0, 30).join('\n'));
+    if (skippedList.length) console.log('\n被略過的場次（缺資料、或同一頁有多場巡迴，請必要時手動投稿）：\n' + skippedList.slice(0, 30).join('\n'));
     if (env('GITHUB_STEP_SUMMARY')) {
         appendFileSync(env('GITHUB_STEP_SUMMARY'),
             `## 爬蟲結果（${today}）${DRY_RUN ? '・試跑' : ''}\n\n${summary}\n\n新增 ${inserted.length} 筆待審核。\n` +

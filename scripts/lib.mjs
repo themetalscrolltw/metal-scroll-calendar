@@ -108,12 +108,20 @@ const COUNTY_EN = [
     ['yilan', '宜蘭縣'], ['hualien', '花蓮縣'], ['taitung', '台東縣'], ['pingtung', '屏東縣'], ['chiayi', '嘉義市'],
 ];
 
+const COUNTY_SHORT = [
+    ['新北', '新北市'], ['台北', '台北市'], ['桃園', '桃園市'], ['台中', '台中市'], ['台南', '台南市'], ['高雄', '高雄市'],
+    ['基隆', '基隆市'], ['苗栗', '苗栗縣'], ['彰化', '彰化縣'], ['南投', '南投縣'], ['雲林', '雲林縣'], ['屏東', '屏東縣'],
+    ['宜蘭', '宜蘭縣'], ['花蓮', '花蓮縣'], ['台東', '台東縣'], ['澎湖', '澎湖縣'],
+];
+
 // 從一段文字裡找出縣市，找不到回傳 null。回傳一律用「台」字寫法（和投稿表單一致）
 export function findCounty(text) {
     const t = String(text || '').normalize('NFKC').replace(/臺/g, '台');
     for (const c of COUNTIES) if (t.includes(c)) return c;
     const lower = t.toLowerCase();
     for (const [en, zh] of COUNTY_EN) if (lower.includes(en)) return zh;
+    // 簡稱（「台北 PIPE Live Music」這種寫法）。新竹、嘉義有市有縣，簡稱分不出來，所以不收
+    for (const [short, zh] of COUNTY_SHORT) if (t.includes(short)) return zh;
     return null;
 }
 

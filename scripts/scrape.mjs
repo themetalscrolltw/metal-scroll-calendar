@@ -11,7 +11,7 @@ import {
     normalizeTitle, normalizeCounty, findCounty, COUNTIES, linePush, sleep,
 } from './lib.mjs';
 import { openBrowser } from './render.mjs';
-import { extractLineup, bandFromTitle, loadKnownMetalBands, loadBandCache, classifyBands, makeBandContext, mbSelfTest } from './bands.mjs';
+import { extractLineup, bandFromTitle, loadKnownMetalBands, loadBandCache, classifyBands, makeBandContext, mbSelfTest, geminiGenerate } from './bands.mjs';
 
 const ADMIN_URL = 'https://themetalscrolltw.github.io/metal-scroll-calendar/admin.html';
 const USER_AGENT = 'MetalScrollBot/1.0 (+https://themetalscrolltw.github.io/metal-scroll-calendar/)';
@@ -511,18 +511,12 @@ async function geminiExtract(pageUrl, page, budget) {
         '<page>', 'URL: ' + pageUrl, 'TITLE: ' + page.title, 'TEXT: ' + page.text.slice(0, 6000), '</page>',
     ].join('\n');
     try {
-        const base = env('GEMINI_API_BASE', 'https://generativelanguage.googleapis.com').replace(/\/+$/, '');
-        const res = await fetch(`${base}/v1beta/models/${env('GEMINI_MODEL', 'gemini-2.5-flash')}:generateContent`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-            body: JSON.stringify({
-                contents: [{ parts: [{ text: prompt }] }],
-                generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
-            }),
-            signal: AbortSignal.timeout(45000),
-        });
+        const res = await geminiGenerate({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
+        }, 45000);
         if (!res.ok) { console.warn(`  Gemini 回應 ${res.status}，改用一般規則`); return null; }
-        const data = await res.json();
+        const data = res.json;
         const raw = data && data.candidates && data.candidates[0] && data.candidates[0].content.parts[0].text;
         return sanitizeAi(JSON.parse(raw));
     } catch (err) {

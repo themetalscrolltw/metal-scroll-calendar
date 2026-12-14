@@ -694,7 +694,14 @@ async function main() {
         if (preliminary.decision === 'multi') {
             // 巡迴頁：一站一筆，每站各自判斷日期／場地／縣市
             cands = preliminary.stops.map((stp) => buildCandidate(url, src, page, null, today, knownVenues, stp));
-            for (const d of preliminary.dropped || []) { st.skipped++; skippedList.push(`skipped_stop_nodate：${preliminary.title}｜場地：${d} ${url}`); }
+            // 沒帶日期的地點：如果和某一站是「同一個場館」（頁尾重複寫地址），就不算略過；否則列入清單請人工確認
+            const stopVenues = new Set(cands.filter((c) => c.decision === 'ok').map((c) => normalizeTitle(c.venue)));
+            for (const d of preliminary.dropped || []) {
+                const k = matchKnownVenue(d, knownVenues) || matchKnownVenue(d, BUILTIN_VENUES, true);
+                if (k && stopVenues.has(normalizeTitle(k.name))) continue;
+                st.skipped++;
+                skippedList.push(`skipped_stop_nodate：${preliminary.title}｜場地：${d} ${url}`);
+            }
         } else {
             let cand = preliminary;
             // 通過關鍵字初篩（或只差日期／縣市／場地資料）的頁面，才交給 Gemini 補齊，節省額度
@@ -752,6 +759,9 @@ async function main() {
     const active = Object.values(stats).filter((s) => s.enabled);
     const allBroken = active.length > 0 && active.every((s) => s.links === 0);
 
+    // ---------- 寄一封「自動抓取摘要」信（透過你原本的 Google Apps Script，一次一封，不是一筆一封）----------
+    await sendDigestEmail(inserted, skippedList, today);
+
     // ---------- 通知管理員（一天最多 1 則）----------
     const adminId = env('ADMIN_LINE_USER_ID');
     let message = '';
@@ -769,6 +779,40 @@ async function main() {
         console.log('（不會送出的 LINE 摘要預覽）\n' + message);
     }
     if (allBroken && !DRY_RUN) process.exitCode = 1; // 讓 Actions 顯示紅燈
+}
+
+// 摘要信：網址存在 GitHub Secret GAS_NOTIFY_URL（沒設定就不寄）。內容不含任何金鑰。
+async function sendDigestEmail(inserted, skippedList, today) {
+    const url = env('GAS_NOTIFY_URL');
+    if (!inserted.length) return;
+    const payload = {
+        type: 'SCRAPE_SUMMARY',
+        note: '以下是爬蟲自動抓取的場次（不是人工投稿），已放進待審核，需要你確認後才會上架。',
+        date: today,
+        count: inserted.length,
+        items: inserted.slice(0, 40).map((c) => ({
+            title: c.title, date: c.startDateOnly, county: c.county, venue: c.venue, source: c.sourceName, url: c.sourceUrl,
+        })),
+        skippedCount: skippedList.length,
+        skipped: skippedList.slice(0, 20),
+        reviewUrl: ADMIN_URL,
+    };
+    if (DRY_RUN || !url) {
+        console.log(`（${DRY_RUN ? '試跑不寄信' : '未設定 GAS_NOTIFY_URL，不寄摘要信'}）若寄出，內容會是：\n` + JSON.stringify({ ...payload, items: payload.items.slice(0, 3) }, null, 2).slice(0, 1500));
+        return;
+    }
+    try {
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // Apps Script 對 text/plain 最穩定（避免預檢請求）
+            body: JSON.stringify(payload),
+            redirect: 'follow',
+            signal: AbortSignal.timeout(30000),
+        });
+        console.log(res.ok ? '摘要信已送出（交給 Apps Script 寄出）' : `摘要信送出失敗 HTTP ${res.status}`);
+    } catch (err) {
+        console.log('摘要信送出失敗：' + String(err.message || err).slice(0, 100));
+    }
 }
 
 function canonicalSafe(u) {

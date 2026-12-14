@@ -10,6 +10,8 @@ import {
     env, DRY_RUN, requireEnv, sbRequest, sbSelectAll, qs, taipeiToday, addDays, taipeiParts,
     normalizeTitle, normalizeCounty, findCounty, COUNTIES, linePush, sleep,
 } from './lib.mjs';
+import { openBrowser } from './render.mjs';
+import { extractLineup, bandFromTitle, loadKnownMetalBands, loadBandCache, classifyBands, makeBandContext } from './bands.mjs';
 
 const ADMIN_URL = 'https://themetalscrolltw.github.io/metal-scroll-calendar/admin.html';
 const USER_AGENT = 'MetalScrollBot/1.0 (+https://themetalscrolltw.github.io/metal-scroll-calendar/)';
@@ -34,7 +36,14 @@ export const DEFAULT_SOURCES = [
     },
     { id: 'accupass', name: 'Accupass', home: 'https://www.accupass.com', enabled: false, note: '內容由 JavaScript 載入，第二階段處理' },
     { id: 'ticketplus', name: 'Ticket Plus 遠大', home: 'https://ticketplus.com.tw', enabled: false, note: '內容由 JavaScript 載入，第二階段處理' },
-    { id: 'fansigo', name: 'FANSI GO', home: 'https://www.fansi.me', enabled: false, note: '內容由 JavaScript 載入，第二階段處理' },
+    {
+        // FANSI GO 是 JavaScript 網站：用瀏覽器（Playwright）打開公開頁面，讀的內容和一般訪客看到的一樣。
+        // 不呼叫它的內部 API（robots.txt 禁止 /api/）。很多金屬場標題沒有「金屬」字樣，所以會再用樂團名稱判斷。
+        id: 'fansigo', name: 'FANSI GO', home: 'https://go.fansi.me', enabled: true, render: true,
+        listUrls: () => ['https://go.fansi.me/allevents'],
+        linkPattern: /^https:\/\/go\.fansi\.me\/events\/\d+$/i,
+        maxNew: 25,
+    },
 ];
 
 function loadSources() {
@@ -93,6 +102,14 @@ function collectEvents(node, out) {
     if (!node || typeof node !== 'object') return;
     if (node['@graph']) collectEvents(node['@graph'], out);
     const types = [].concat(node['@type'] || []);
+    // EventSeries（例如 FANSI GO）：真正的場次放在 subEvent 裡，把系列的名稱／簡介補進每一場
+    if (types.some((t) => /^EventSeries$/.test(String(t)))) {
+        for (const sub of [].concat(node.subEvent || [])) {
+            if (!sub || typeof sub !== 'object') continue;
+            out.push({ ...sub, name: sub.name || node.name, description: sub.description || node.description, _series: true });
+        }
+        return;
+    }
     if (types.some((t) => /Event$/.test(String(t)))) out.push(node);
 }
 
@@ -107,6 +124,12 @@ export function parseHtml(html, pageUrl) {
     const text = decodeEntities(
         src.replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ')
     ).replace(/\s+/g, ' ').trim();
+    // 保留換行的版本（用來抓「演出樂團」這類一行一個的清單）
+    const lines = decodeEntities(
+        src.replace(/<head[\s\S]*?<\/head>/i, ' ').replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, ' ')
+            .replace(/<\/?(a|b|i|em|strong|span|u|small|font|abbr|mark)(\s[^>]*)?>/gi, ' ') // 行內標籤：不換行
+            .replace(/<[^>]+>/g, '\n') // 其他標籤一律換行
+    ).split(/\n+/).map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
     const links = [];
     for (const m of src.matchAll(/href\s*=\s*["']([^"'#][^"']*)["']/gi)) {
         try { links.push(canonicalUrl(new URL(decodeEntities(m[1]), pageUrl).href)); } catch { /* 不是合法網址 */ }
@@ -115,6 +138,7 @@ export function parseHtml(html, pageUrl) {
         title: decodeEntities(meta['og:title'] || titleTag).replace(/\s+/g, ' ').trim(),
         description: (meta['og:description'] || meta.description || '').replace(/\s+/g, ' ').trim(),
         text,
+        lines,
         events,
         links: [...new Set(links)],
     };
@@ -180,7 +204,7 @@ function ldLocation(ld) {
     const loc = Array.isArray(ld && ld.location) ? ld.location[0] : (ld && ld.location);
     if (!loc) return { name: '', address: '' };
     const a = loc.address;
-    const address = typeof a === 'string' ? a : a ? [a.addressRegion, a.addressLocality, a.streetAddress].filter(Boolean).join('') : '';
+    const address = typeof a === 'string' ? a : a ? [a.name, a.addressRegion, a.addressLocality, a.streetAddress].filter(Boolean).join('') : '';
     return { name: clean(loc.name, 80), address };
 }
 
@@ -398,19 +422,21 @@ function matchKnownVenue(name, venues, strict = false) {
 }
 
 
-export function buildCandidate(pageUrl, source, page, ai, todayStr, knownVenues = [], stop = null) {
-    const ld = page.events[0] || null;
+// opts：{ ld（指定用哪一場，系列活動用）, n（第幾場）, suffixVenue, metalOverride:{hit,reason}, lineupOverride:[樂團] }
+export function buildCandidate(pageUrl, source, page, ai, todayStr, knownVenues = [], stop = null, opts = {}) {
+    const ld = opts.ld || page.events[0] || null;
     const head = [page.title, page.description, ld && ld.name, ld && ld.description].join('\n');
     const body = page.text.slice(0, 4000);
     const metal = matchMetal(head, body);
     if (ai && ai.is_metal_show === false) return { decision: 'not_metal' };
-    if (!metal.hit && !(ai && ai.is_metal_show === true)) return { decision: 'not_metal' };
+    const byBands = !metal.hit && opts.metalOverride && opts.metalOverride.hit ? opts.metalOverride : null;
+    if (!metal.hit && !byBands && !(ai && ai.is_metal_show === true)) return { decision: 'not_metal' };
 
     const title = clean((ai && ai.title) || (ld && ld.name) || page.title.replace(SITE_SUFFIX, ''), 120);
     if (!title) return { decision: 'skipped_notitle' };
 
     // 同一頁出現兩個以上不同的「地點」＝巡迴：拆成一站一筆（由 main 逐站呼叫）
-    if (!stop) {
+    if (!stop && !opts.ld) {
         const labelRe = new RegExp(LOC_LABEL + LOC_SEP + '([^\\n\\r]{2,60}?)' + LOC_STOP, 'g');
         const labelled = new Set([...page.text.slice(0, 6000).matchAll(labelRe)].map((m) => normalizeTitle(m[1])));
         if (labelled.size >= 2 && !(ld && ld.startDate)) {
@@ -446,14 +472,14 @@ export function buildCandidate(pageUrl, source, page, ai, todayStr, knownVenues 
     if (!county) return { decision: 'skipped_nocounty', title, venueGuess: guess || venue };
     if (!venue) return { decision: 'skipped_novenue', title };
 
-    const lineupList = (ai && ai.lineup && ai.lineup.length ? ai.lineup : ldPerformers(ld));
+    const lineupList = (ai && ai.lineup && ai.lineup.length ? ai.lineup : (ldPerformers(ld).length ? ldPerformers(ld) : (opts.lineupOverride || [])));
     let lineup = lineupList.length ? lineupList.join(', ') : '（陣容待確認，請見活動頁）';
     if (!start.time) lineup += ' [TBD_START_TIME]';
     if (end && end.time) lineup += ` [END_TIME:${end.time}]`;
 
     return {
         decision: 'ok',
-        title: stop ? clean(title + '（' + venue + '）', 120) : title,
+        title: (stop || opts.suffixVenue) ? clean(title + '（' + venue + '）', 120) : title,
         lineup: clean(lineup, 400),
         startDate: `${start.date} ${start.time || '00:00'}:00+00`,
         endDate: (end ? end.date : start.date),
@@ -461,8 +487,9 @@ export function buildCandidate(pageUrl, source, page, ai, todayStr, knownVenues 
         county,
         venue,
         keywords: metal.keywords,
+        reason: byBands ? byBands.reason : '',
         usedAi: !!ai,
-        sourceUrl: stop && stop.n > 1 ? pageUrl + '#stop' + stop.n : pageUrl,
+        sourceUrl: stop && stop.n > 1 ? pageUrl + '#stop' + stop.n : (opts.n > 1 ? pageUrl + '#stop' + opts.n : pageUrl),
         sourceName: source.name,
         sourceHome: source.home,
     };
@@ -650,6 +677,49 @@ async function main() {
     // 資料庫已有的場地（名稱→縣市），用來補「只寫場地名、沒寫縣市」的活動頁
     const knownVenues = await sbSelectAll('mp_venues', [['select', 'name,county']], 'id.asc');
 
+    // 是否為同一場：同縣市、同一天，標題相同或互相包含（去掉結尾的「（場地）」；至少 6 個字才允許包含）
+    const baseTitle = (t) => normalizeTitle(String(t || '').replace(/[（(][^）)]*[）)]\s*$/, ''));
+    const dayIndex = new Map();
+    const dayKey = (county, date) => normalizeCounty(county) + '|' + date;
+    const addDay = (title, county, date) => {
+        const k = dayKey(county, date);
+        if (!dayIndex.has(k)) dayIndex.set(k, []);
+        dayIndex.get(k).push(baseTitle(title));
+    };
+    const isSameShow = (title, county, date) => {
+        const b = baseTitle(title);
+        return (dayIndex.get(dayKey(county, date)) || []).some((o) => o === b || (Math.min(o.length, b.length) >= 6 && (o.includes(b) || b.includes(o))));
+    };
+    for (const e of existing) addDay(e.title, e.mp_venues && e.mp_venues.county, String(e.start_date || '').slice(0, 10));
+
+    // 需要瀏覽器的來源（例如 FANSI GO）：用到才開
+    let browser = null;
+    let browserTried = false;
+    const getBrowser = async () => {
+        if (!browserTried) {
+            browserTried = true;
+            browser = await openBrowser(USER_AGENT.replace(')', '; render)'));
+            if (!browser) console.warn('  找不到 Playwright，需要瀏覽器的來源會被略過。');
+        }
+        return browser;
+    };
+    const fetchPage = async (src, url, opts = {}) => {
+        if (!src.render) return httpGet(url, opts.delayMs ?? delayMs);
+        if (!(await robotsAllowed(url))) return { ok: false, status: 'robots', text: '' };
+        const b = await getBrowser();
+        if (!b) return { ok: false, status: 'no-browser', text: '' };
+        await sleep(delayMs + 1800);
+        return b.get(url, { scrolls: opts.scrolls || 0 });
+    };
+
+    // 用樂團名稱判斷曲風（用到才載入資料）
+    let bandCtx = null;
+    const getBandCtx = async () => {
+        if (!bandCtx) bandCtx = makeBandContext(await loadKnownMetalBands(), await loadBandCache());
+        return bandCtx;
+    };
+    const bandUnknown = []; // 查不到曲風的樂團（給你參考：可能是金屬但我們不確定）
+
     const stats = {};
     const queue = []; // 待檢查的活動頁
     for (const src of sources) {
@@ -659,7 +729,7 @@ async function main() {
         let consecutiveFail = 0;
         for (const listUrl of src.listUrls(today)) {
             if (consecutiveFail >= 3) break;
-            const res = await httpGet(listUrl, delayMs);
+            const res = await fetchPage(src, listUrl, { scrolls: 3 });
             if (!res.ok) { st.listFail++; consecutiveFail++; console.warn(`  [${src.name}] 列表讀取失敗 ${res.status}：${listUrl}`); continue; }
             consecutiveFail = 0;
             st.lists++;
@@ -668,7 +738,7 @@ async function main() {
         st.links = found.size;
         const fresh = [...found].filter((u) => !knownSources.has(u) && !seen.has(u));
         st.fresh = fresh.length;
-        queue.push(...fresh.map((u) => ({ url: u, src })));
+        queue.push(...fresh.slice(0, src.maxNew || fresh.length).map((u) => ({ url: u, src })));
     }
 
     // 各來源輪流取用，避免單一網站用光額度
@@ -685,32 +755,62 @@ async function main() {
     const skippedList = [];
     for (const { url, src } of ordered) {
         const st = stats[src.id];
-        const res = await httpGet(url, delayMs);
+        const res = await fetchPage(src, url);
         if (!res.ok) { st.detailFail++; console.warn(`  [${src.name}] 活動頁讀取失敗 ${res.status}：${url}`); continue; } // 失敗不記錄，明天再試
         st.detail++;
         const page = parseHtml(res.text, url);
-        const preliminary = buildCandidate(url, src, page, null, today, knownVenues);
+        const series = page.events.filter((e) => e._series);
+        const pageLineup = extractLineup(page.lines || []);
+        const base = { lineupOverride: pageLineup };
+        // 系列活動（FANSI GO 等）：每個 subEvent 是一場；多場就一場一筆
+        const mk = (extra) => {
+            if (series.length >= 2) return series.map((ld, i) => buildCandidate(url, src, page, null, today, knownVenues, null, { ...base, ...extra, ld, n: i + 1, suffixVenue: true }));
+            return [buildCandidate(url, src, page, null, today, knownVenues, null, { ...base, ...extra, ...(series.length ? { ld: series[0] } : {}) })];
+        };
+        let preliminary = mk({})[0];
         let cands;
-        if (preliminary.decision === 'multi') {
-            // 巡迴頁：一站一筆，每站各自判斷日期／場地／縣市
-            cands = preliminary.stops.map((stp) => buildCandidate(url, src, page, null, today, knownVenues, stp));
-            // 沒帶日期的地點：如果和某一站是「同一個場館」（頁尾重複寫地址），就不算略過；否則列入清單請人工確認
-            const stopVenues = new Set(cands.filter((c) => c.decision === 'ok').map((c) => normalizeTitle(c.venue)));
-            for (const d of preliminary.dropped || []) {
-                const k = matchKnownVenue(d, knownVenues) || matchKnownVenue(d, BUILTIN_VENUES, true);
-                if (k && stopVenues.has(normalizeTitle(k.name))) continue;
-                st.skipped++;
-                skippedList.push(`skipped_stop_nodate：${preliminary.title}｜場地：${d} ${url}`);
+        if (preliminary.decision === 'not_metal') {
+            // 標題沒有金屬字樣：先確認這場「其他條件都符合」（有日期、有縣市、有場地），才花力氣查樂團
+            const probe = mk({ metalOverride: { hit: true, reason: '' } });
+            if (probe.some((c) => c.decision === 'ok' || c.decision === 'multi')) {
+                const names = pageLineup.length ? pageLineup : bandFromTitle((series[0] && series[0].name) || page.title.replace(SITE_SUFFIX, ''));
+                if (names.length) {
+                    const ctx = await getBandCtx();
+                    const v = await classifyBands(names, ctx);
+                    if (v.metal.length) {
+                        const reason = '依樂團判斷：' + v.metal.map((b) => `${b.name}（${b.why}）`).join('、');
+                        console.log(`  ♪ ${page.title.slice(0, 40)}｜${reason}`);
+                        cands = mk({ metalOverride: { hit: true, reason } });
+                        preliminary = cands[0];
+                    } else if (v.unknown.length) {
+                        bandUnknown.push(`${(page.title || '').slice(0, 40)}｜查不到曲風：${v.unknown.slice(0, 6).join('、')} ${url}`);
+                    }
+                }
             }
-        } else {
-            let cand = preliminary;
-            // 通過關鍵字初篩（或只差日期／縣市／場地資料）的頁面，才交給 Gemini 補齊，節省額度
-            const aiWorthTrying = ['ok', 'skipped_nodate', 'skipped_nocounty', 'skipped_novenue', 'skipped_notitle'].includes(preliminary.decision);
-            if (env('GEMINI_API_KEY') && aiWorthTrying) {
-                const ai = await geminiExtract(url, page, aiBudget);
-                if (ai) cand = buildCandidate(url, src, page, ai, today, knownVenues);
+        }
+        if (!cands) {
+            if (series.length >= 2) cands = mk({});
+            else if (preliminary.decision === 'multi') {
+                // 巡迴頁：一站一筆，每站各自判斷日期／場地／縣市
+                cands = preliminary.stops.map((stp) => buildCandidate(url, src, page, null, today, knownVenues, stp, base));
+                // 沒帶日期的地點：如果和某一站是「同一個場館」（頁尾重複寫地址），就不算略過；否則列入清單請人工確認
+                const stopVenues = new Set(cands.filter((c) => c.decision === 'ok').map((c) => normalizeTitle(c.venue)));
+                for (const d of preliminary.dropped || []) {
+                    const k = matchKnownVenue(d, knownVenues) || matchKnownVenue(d, BUILTIN_VENUES, true);
+                    if (k && stopVenues.has(normalizeTitle(k.name))) continue;
+                    st.skipped++;
+                    skippedList.push(`skipped_stop_nodate：${preliminary.title}｜場地：${d} ${url}`);
+                }
+            } else {
+                let cand = preliminary;
+                // 通過關鍵字初篩（或只差日期／縣市／場地資料）的頁面，才交給 Gemini 補齊，節省額度
+                const aiWorthTrying = ['ok', 'skipped_nodate', 'skipped_nocounty', 'skipped_novenue', 'skipped_notitle'].includes(preliminary.decision);
+                if (env('GEMINI_API_KEY') && aiWorthTrying) {
+                    const ai = await geminiExtract(url, page, aiBudget);
+                    if (ai) cand = buildCandidate(url, src, page, ai, today, knownVenues, null, { ...base, ...(series.length ? { ld: series[0] } : {}) });
+                }
+                cands = [cand];
             }
-            cands = [cand];
         }
         let pageDecision = null;
         for (const cand of cands) {
@@ -722,9 +822,10 @@ async function main() {
                 continue;
             }
             const key = normalizeTitle(cand.title) + '|' + normalizeCounty(cand.county) + '|' + cand.startDateOnly;
-            if (dupKeys.has(key)) { st.dup++; pageDecision = pageDecision || 'duplicate'; continue; }
+            if (dupKeys.has(key) || isSameShow(cand.title, cand.county, cand.startDateOnly)) { st.dup++; pageDecision = pageDecision || 'duplicate'; continue; }
             dupKeys.add(key);
-            console.log(`  ✔ [${src.name}] ${cand.startDateOnly} ${cand.county} ${cand.venue}｜${cand.title}${cand.usedAi ? '（Gemini 整理）' : ''}`);
+            addDay(cand.title, cand.county, cand.startDateOnly);
+            console.log(`  ✔ [${src.name}] ${cand.startDateOnly} ${cand.county} ${cand.venue}｜${cand.title}${cand.usedAi ? '（Gemini 整理）' : ''}${cand.reason ? '｜' + cand.reason : ''}`);
             if (!DRY_RUN) {
                 try {
                     await insertCandidate(cand);
@@ -741,17 +842,22 @@ async function main() {
         await markSeen(url, src.id, pageDecision || first.decision || 'skipped', first.title || page.title);
     }
 
+    if (browser) await browser.close();
+
     // ---------- 結果摘要 ----------
     const lines = ['| 來源 | 狀態 | 列表 | 找到連結 | 新連結 | 讀取內頁 | 非金屬 | 新增 | 略過 | 重複 |', '|---|---|---|---|---|---|---|---|---|---|'];
     for (const s of Object.values(stats)) {
         lines.push(`| ${s.name} | ${s.enabled ? '啟用' : '關閉'} | ${s.lists}/${s.lists + s.listFail} | ${s.links} | ${s.fresh} | ${s.detail}（失敗 ${s.detailFail}） | ${s.notMetal} | ${s.inserted} | ${s.skipped} | ${s.dup} |`);
     }
     const summary = lines.join('\n');
+    if (bandUnknown.length) console.log('\n查不到曲風的樂團（沒有收進來；若你知道是金屬，可手動投稿）：\n' + bandUnknown.slice(0, 30).join('\n'));
     console.log('\n' + summary);
     if (skippedList.length) console.log('\n被略過的場次（缺資料、或同一頁有多場巡迴，請必要時手動投稿）：\n' + skippedList.slice(0, 30).join('\n'));
     if (env('GITHUB_STEP_SUMMARY')) {
         appendFileSync(env('GITHUB_STEP_SUMMARY'),
             `## 爬蟲結果（${today}）${DRY_RUN ? '・試跑' : ''}\n\n${summary}\n\n新增 ${inserted.length} 筆待審核。\n` +
+            (inserted.some((c) => c.reason) ? `\n依樂團判斷收進來的：\n${inserted.filter((c) => c.reason).map((c) => '- ' + c.title + '｜' + c.reason).join('\n')}\n` : '') +
+            (bandUnknown.length ? `\n<details><summary>查不到曲風的樂團 ${bandUnknown.length} 場（沒有收進來）</summary>\n\n\`\`\`\n${bandUnknown.join('\n')}\n\`\`\`\n</details>\n` : '') +
             (skippedList.length ? `\n<details><summary>略過 ${skippedList.length} 筆</summary>\n\n\`\`\`\n${skippedList.join('\n')}\n\`\`\`\n</details>\n` : ''));
     }
 
@@ -791,7 +897,7 @@ async function sendDigestEmail(inserted, skippedList, today) {
         date: today,
         count: inserted.length,
         items: inserted.slice(0, 40).map((c) => ({
-            title: c.title, date: c.startDateOnly, county: c.county, venue: c.venue, source: c.sourceName, url: c.sourceUrl,
+            title: c.title, date: c.startDateOnly, county: c.county, venue: c.venue, source: c.sourceName, url: c.sourceUrl, reason: c.reason || '',
         })),
         skippedCount: skippedList.length,
         skipped: skippedList.slice(0, 20),

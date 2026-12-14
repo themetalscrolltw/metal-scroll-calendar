@@ -406,5 +406,75 @@
             }
         });
     </script>
+    <script>
+// submit.html 登入閘門（放在原本的 inline <script> 之後，沿用 supabaseClient）
+(function () {
+    const panel = document.getElementById('panelForm');
+    const form = document.getElementById('submitForm');
+    const redirectTo = location.origin + location.pathname;
+    const btn = 'w-full font-bold text-sm py-3 rounded-xl transition cursor-pointer ';
+
+    const gate = document.createElement('div');
+    gate.className = 'hidden rounded-2xl bg-white/90 border border-indigo-900/15 p-5 space-y-3';
+    gate.innerHTML =
+        '<p class="text-sm font-bold text-indigo-950 text-center">請先登入主辦／樂團帳號後再進行活動投稿</p>' +
+        '<button type="button" data-p="custom:line" class="' + btn + 'bg-[#06C755] hover:brightness-95 text-white">使用 LINE 登入</button>' +
+        '<p id="gateMsg" role="status" class="text-xs text-center text-slate-600"></p>';
+
+    const bar = document.createElement('div');
+    bar.className = 'hidden flex items-center justify-between gap-2 mb-4 rounded-xl bg-indigo-50 border border-indigo-200 px-3 py-2 text-xs text-indigo-950';
+    bar.innerHTML = '<span class="min-w-0 truncate"></span><button type="button" class="font-bold text-rose-700 underline whitespace-nowrap cursor-pointer">登出</button>';
+
+    form.classList.add('hidden'); // 確認登入前先鎖住
+    panel.prepend(bar, gate);
+    const msg = gate.querySelector('#gateMsg');
+    let user = null;
+
+    function displayName() {
+        const m = (user && user.user_metadata) || {};
+        return m.full_name || m.name || (user && user.email) || '';
+    }
+
+    function prefill() {
+        const el = document.getElementById('submitter_name');
+        if (user && !el.value) el.value = displayName();
+    }
+
+    function apply(session) {
+        const u = session ? session.user : null;
+        // 只接受 LINE 登入的帳號
+        user = u && (u.identities || []).some(i => i.provider === 'custom:line') ? u : null;
+        gate.classList.toggle('hidden', !!user);
+        bar.classList.toggle('hidden', !user);
+        form.classList.toggle('hidden', !user);
+        if (user) {
+            bar.firstChild.textContent = '已登入：' + [displayName(), user.email].filter((v, i, a) => v && a.indexOf(v) === i).join(' · ');
+            prefill();
+        }
+    }
+
+    gate.querySelectorAll('[data-p]').forEach(function (b) {
+        b.addEventListener('click', async function () {
+            const provider = b.dataset.p;
+            const options = { redirectTo: redirectTo };
+            if (provider === 'custom:line') {
+                options.scopes = 'openid profile';
+                options.queryParams = { bot_prompt: 'aggressive' }; // 登入時引導加官方帳號好友
+            }
+            const { error } = await supabaseClient.auth.signInWithOAuth({ provider, options });
+            if (error) msg.textContent = '登入失敗：' + error.message;
+        });
+    });
+
+    bar.querySelector('button').addEventListener('click', async function () {
+        await supabaseClient.auth.signOut();
+        form.reset();
+    });
+
+    form.addEventListener('reset', () => setTimeout(prefill, 0));
+    supabaseClient.auth.getSession().then(({ data }) => apply(data.session));
+    supabaseClient.auth.onAuthStateChange((_event, session) => apply(session));
+})();
+    </script>
 </body>
 </html>

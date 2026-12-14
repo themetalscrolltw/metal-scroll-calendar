@@ -418,7 +418,7 @@
     gate.className = 'hidden rounded-2xl bg-white/90 border border-indigo-900/15 p-5 space-y-3';
     gate.innerHTML =
         '<p class="text-sm font-bold text-indigo-950 text-center">請先登入主辦／樂團帳號後再進行活動投稿</p>' +
-        '<button type="button" data-p="custom:line" class="' + btn + 'bg-[#06C755] hover:brightness-95 text-white">使用 LINE 登入</button>' +
+        '<button type="button" data-p="custom:line" class="' + btn + 'bg-[#047a35] hover:bg-[#03652b] text-white">使用 LINE 登入</button>' +
         '<p id="gateMsg" role="status" class="text-xs text-center text-slate-600"></p>';
 
     const bar = document.createElement('div');
@@ -467,7 +467,7 @@
     });
 
     bar.querySelector('button').addEventListener('click', async function () {
-        await supabaseClient.auth.signOut();
+        await supabaseClient.auth.signOut({ scope: 'local' });
         form.reset();
     });
 

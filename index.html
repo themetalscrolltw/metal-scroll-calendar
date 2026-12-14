@@ -105,6 +105,46 @@
             color: #842d26;
         }
 
+        .star-btn {
+            width: 26px;
+            height: 26px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            border-radius: 999px;
+            font-size: 16px;
+            line-height: 1;
+            color: rgba(55, 48, 163, 0.62);
+            background: rgba(255, 255, 255, 0.82);
+            border: 1px solid rgba(67, 56, 202, 0.24);
+            cursor: pointer;
+            transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .star-btn.star-btn-lg {
+            width: 34px;
+            height: 34px;
+            font-size: 20px;
+        }
+
+        .star-btn:hover {
+            color: #3730a3;
+            border-color: rgba(55, 48, 163, 0.55);
+        }
+
+        .star-btn.is-on {
+            color: #a8650a;
+            background: #fff4d6;
+            border-color: rgba(168, 101, 10, 0.6);
+        }
+
+        .star-btn:focus-visible,
+        .js-star-mode-btn:focus-visible {
+            outline: 2px solid #3730a3;
+            outline-offset: 2px;
+        }
+
         @media (max-width: 767.98px) {
             .desktop-calendar-view {
                 display: none;
@@ -158,6 +198,12 @@
                         English
                     </button>
                 </div>
+
+                <div class="flex flex-wrap items-center justify-end gap-1.5 bg-white/70 border border-indigo-900/15 px-2.5 py-1.5 rounded-xl shrink-0">
+                    <button type="button" class="js-star-mode-btn" onclick="toggleStarMode()"></button>
+                    <span class="h-4 w-px bg-indigo-950/15 mx-0.5"></span>
+                    <div class="js-auth-slot flex items-center gap-1.5"></div>
+                </div>
             </div>
 
             <!-- 手機版月份控制、跳至日期、搜尋與語系 -->
@@ -186,6 +232,11 @@
 
                 <div class="relative w-full">
                     <input type="search" id="mobileSearchInput" oninput="handleMobileSearch(this.value)" placeholder="搜尋團名、活動名稱、場地或縣市..." class="w-full bg-white/85 border border-indigo-900/15 rounded-xl px-3 py-2 text-xs text-indigo-950 placeholder:text-slate-400 focus:outline-none focus:border-indigo-700" />
+                </div>
+
+                <div class="flex items-center justify-between gap-1.5 bg-white/80 border border-indigo-900/15 px-2.5 py-1.5 rounded-xl w-full">
+                    <button type="button" class="js-star-mode-btn" onclick="toggleStarMode()"></button>
+                    <div class="js-auth-slot flex items-center gap-1.5 min-w-0"></div>
                 </div>
 
                 <div class="flex items-center justify-end gap-1.5 px-1 py-0.5 w-full">
@@ -257,7 +308,32 @@
                 </div>
             </section>
         </main>
+
+        <!-- 我的星號活動清單（只在「我的星號」模式顯示） -->
+        <section id="starListSection" class="hidden scroll-frame rounded-2xl p-4 sm:p-5 md:p-7 mb-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h2 id="starListTitle" class="text-base md:text-lg font-bold text-indigo-950"></h2>
+                <button type="button" id="starListShowAllBtn" onclick="toggleStarMode()" class="px-3 py-1.5 bg-indigo-900/10 hover:bg-indigo-900/20 text-indigo-950 rounded-lg text-xs font-semibold cursor-pointer"></button>
+            </div>
+            <div id="starListBody" class="grid gap-3 md:grid-cols-2 lg:grid-cols-3"></div>
+        </section>
     </div>
+
+    <!-- 登入提示視窗 -->
+    <div id="loginModal" class="hidden fixed inset-0 z-[60] bg-slate-900/55 backdrop-blur-sm items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle" onclick="if (event.target === this) closeLoginPrompt()">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-indigo-900/20">
+            <h3 id="loginModalTitle" class="text-base font-bold text-indigo-950 mb-2"></h3>
+            <p id="loginModalBody" class="text-sm text-slate-700 leading-relaxed mb-2"></p>
+            <p id="loginModalFriend" class="text-xs text-slate-600 leading-relaxed mb-4"></p>
+            <div class="flex flex-col gap-2">
+                <button type="button" id="loginModalGo" onclick="loginWithLine()" class="w-full py-2.5 rounded-xl text-sm font-bold text-white cursor-pointer" style="background:#047a35"></button>
+                <a id="loginModalAdd" href="https://line.me/R/ti/p/%40328zhpyy" target="_blank" rel="noopener noreferrer" class="w-full text-center py-2.5 rounded-xl text-sm font-semibold bg-indigo-900/10 hover:bg-indigo-900/20 text-indigo-950"></a>
+                <button type="button" id="loginModalCancel" onclick="closeLoginPrompt()" class="w-full py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"></button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" role="status" aria-live="polite" class="hidden fixed left-1/2 -translate-x-1/2 bottom-14 z-[70] max-w-[calc(100vw-2rem)] rounded-xl bg-indigo-950 text-white text-xs sm:text-sm font-medium px-4 py-2.5 shadow-lg"></div>
 
     <!-- 頁面右下角淺色品牌標示 -->
     <div class="fixed bottom-3 right-3 z-20 pointer-events-none select-none flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/60 backdrop-blur-sm border border-indigo-950/10 text-[11px] font-medium text-indigo-950/45 shadow-2xs">
@@ -339,7 +415,28 @@
                 ticketBtn: '前往售票 / 活動頁 &rarr;',
                 jumpToDateBtn: '查看當日',
                 noSearchResult: '找不到符合此關鍵字的演出活動。',
-                noDayEvent: '這一天目前沒有已排定的演出活動。'
+                noDayEvent: '這一天目前沒有已排定的演出活動。',
+                starMode: '★ 我的星號活動',
+                starAll: '顯示全部活動',
+                starAdd: '收藏星號',
+                starRemove: '取消星號',
+                starListTitle: '★ 我的星號活動',
+                starListEmpty: '還沒有星號活動。點活動卡片右上角的 ☆，就會收藏到這裡。',
+                starPast: '已結束',
+                starFirstHint: '已收藏！開演前 3 天會用 LINE 提醒你（需已加入官方帳號好友）。',
+                addFriendLink: '加入好友',
+                starFail: '操作失敗：',
+                loginFail: '登入失敗：',
+                loginBtn: '使用 LINE 登入',
+                logoutBtn: '登出',
+                lineUserPrefix: 'LINE：',
+                loginStarTitle: '登入後才能收藏星號',
+                loginStarBody: '用 LINE 登入後，就能收藏想去的演出，並在開演前 3 天收到 LINE 提醒。',
+                loginViewTitle: '登入後查看你的星號活動',
+                loginViewBody: '用 LINE 登入後，就能在這裡看到你收藏過的所有演出。',
+                loginFriend: '登入時請一併加入官方帳號好友，否則收不到提醒。',
+                addFriendBtn: '加入官方帳號好友',
+                notNow: '先不用'
             },
             en: {
                 subtitle: 'Taiwan Metal Music Live Event Calendar',
@@ -360,7 +457,28 @@
                 ticketBtn: 'Tickets / Event Page &rarr;',
                 jumpToDateBtn: 'View Day',
                 noSearchResult: 'No matching events found.',
-                noDayEvent: 'No scheduled events on this day.'
+                noDayEvent: 'No scheduled events on this day.',
+                starMode: '★ My starred shows',
+                starAll: 'Show all events',
+                starAdd: 'Star this show',
+                starRemove: 'Remove star',
+                starListTitle: '★ My starred shows',
+                starListEmpty: 'No starred shows yet. Tap the ☆ on an event card to save it here.',
+                starPast: 'Ended',
+                starFirstHint: 'Starred! We will remind you on LINE 3 days before the show (you need to add our official account as a friend).',
+                addFriendLink: 'Add friend',
+                starFail: 'Failed: ',
+                loginFail: 'Login failed: ',
+                loginBtn: 'Log in with LINE',
+                logoutBtn: 'Log out',
+                lineUserPrefix: 'LINE: ',
+                loginStarTitle: 'Log in to star shows',
+                loginStarBody: 'Log in with LINE to save the shows you want to see and get a LINE reminder 3 days before.',
+                loginViewTitle: 'Log in to see your starred shows',
+                loginViewBody: 'Log in with LINE to see every show you have starred.',
+                loginFriend: 'Please add our official account as a friend when logging in, or reminders cannot reach you.',
+                addFriendBtn: 'Add the official account',
+                notNow: 'Not now'
             }
         };
 
@@ -563,7 +681,7 @@
 
         function countEventsOnDate(dateStr) {
             if (!dateStr) return 0;
-            return eventsData.filter(function(ev) {
+            return getVisibleEvents().filter(function(ev) {
                 return ev.start_date && getEventDatePart(ev.start_date) === dateStr;
             }).length;
         }
@@ -575,7 +693,7 @@
                 return;
             }
             try {
-                const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+                const supabaseClient = getSb();
                 const { data, error } = await supabaseClient
                     .from('mp_events')
                     .select('*, mp_venues(name, county), mp_event_sources(source_url)')
@@ -594,6 +712,7 @@
             isFetchingEvents = true;
             try {
                 await fetchEvents();
+                if (lineUser) await loadStars();
                 renderCalendar();
             } finally {
                 isFetchingEvents = false;
@@ -640,6 +759,8 @@
 
             syncMobileDateInput();
             renderMobileMonthlyView();
+            renderAuthUi();
+            renderStarList();
         }
 
         function syncMobileDateInput() {
@@ -787,7 +908,7 @@
                 if (headerRowEl) headerRowEl.classList.add('hidden');
                 if (clearSearchBtn) clearSearchBtn.classList.remove('hidden');
 
-                const matchedEvents = eventsData
+                const matchedEvents = getVisibleEvents()
                     .filter(function(ev) {
                         const cleanLineup = stripScheduleMarkers(ev.lineup || '');
                         const haystack = [
@@ -824,7 +945,7 @@
 
             gridEl.innerHTML = buildMonthGridHtml(currentYear, currentMonth, selectedMobileDateStr);
 
-            const dayEvents = eventsData
+            const dayEvents = getVisibleEvents()
                 .filter(function(ev) {
                     return ev.start_date && getEventDatePart(ev.start_date) === selectedMobileDateStr;
                 })
@@ -847,7 +968,7 @@
             }).join('');
         }
 
-        function renderMobileEventCard(ev, showJumpToDateBtn) {
+        function renderMobileEventCard(ev, showJumpToDateBtn, jumpFnName) {
             const t = TEXTS[currentLang];
             const title = escapeHtml(ev.title || '');
             const cleanLineup = stripScheduleMarkers(ev.lineup || '');
@@ -868,7 +989,7 @@
                 .join('');
 
             const jumpBtnHtml = showJumpToDateBtn && startDatePart
-                ? '<button type="button" onclick="selectMobileDay(\'' + escapeHtml(startDatePart) + '\')" class="px-3 py-2 bg-indigo-900/10 hover:bg-indigo-900/20 text-indigo-950 text-xs font-semibold rounded-lg transition whitespace-nowrap">' + t.jumpToDateBtn + '</button>'
+                ? '<button type="button" onclick="' + (jumpFnName || 'selectMobileDay') + '(\'' + escapeHtml(startDatePart) + '\')" class="px-3 py-2 bg-indigo-900/10 hover:bg-indigo-900/20 text-indigo-950 text-xs font-semibold rounded-lg transition whitespace-nowrap">' + t.jumpToDateBtn + '</button>'
                 : '';
 
             const introBtnHtml = safeIntroUrl
@@ -881,8 +1002,11 @@
                         '<span>' + dateDisplay + '</span>' +
                         '<span class="text-slate-600 font-medium">' + (county ? county + ' · ' : '') + venueName + '</span>' +
                     '</div>' +
-                    '<div class="text-sm font-bold text-indigo-950 leading-snug mb-2 break-words">' +
-                        '&#9672; ' + title +
+                    '<div class="flex items-start justify-between gap-2 mb-2">' +
+                        '<div class="text-sm font-bold text-indigo-950 leading-snug break-words min-w-0">' +
+                            '&#9672; ' + title +
+                        '</div>' +
+                        starButtonHtml(ev, true) +
                     '</div>' +
                     '<div class="flex flex-wrap gap-1.5 mb-2.5">' +
                         (tagsHtml || ('<span class="text-xs text-slate-600">' + lineupEscaped + '</span>')) +
@@ -907,7 +1031,7 @@
 
             let eventsHtml = '';
             if (!isOtherMonth && dateStr) {
-                const dayEvents = eventsData
+                const dayEvents = getVisibleEvents()
                     .filter(function(ev) {
                         return ev.start_date && getEventDatePart(ev.start_date) === dateStr;
                     })
@@ -955,9 +1079,12 @@
                     eventsHtml +=
                         '<div class="event-item relative overflow-visible bg-indigo-900/[0.07] border border-indigo-800/20 rounded-lg p-2 mb-2 hover:z-30 transition flex flex-col justify-between">' +
                             '<div>' +
-                                '<a href="' + sourceUrl + '" target="_blank" rel="noopener noreferrer" class="block text-xs font-bold text-indigo-950 hover:text-indigo-700 hover:underline leading-snug break-words">' +
-                                    '&#9672; ' + title +
-                                '</a>' +
+                                '<div class="flex items-start justify-between gap-1">' +
+                                    '<a href="' + sourceUrl + '" target="_blank" rel="noopener noreferrer" class="block min-w-0 text-xs font-bold text-indigo-950 hover:text-indigo-700 hover:underline leading-snug break-words">' +
+                                        '&#9672; ' + title +
+                                    '</a>' +
+                                    starButtonHtml(ev, false) +
+                                '</div>' +
                                 (county ? '<div class="text-[10px] font-semibold text-indigo-800/85 mt-0.5">' + county + '</div>' : '') +
                             '</div>' +
                             '<div class="flex-1 flex flex-col ' + (isSingleBand ? 'justify-center' : 'justify-end') + ' items-start gap-1 pt-1">' + tagsHtml + cellIntroBtnHtml + '</div>' +
@@ -990,6 +1117,346 @@
             return cell;
         }
 
+        // ===== LINE 登入與星號收藏 =====
+        const LINE_OA_ADD_URL = 'https://line.me/R/ti/p/%40328zhpyy';
+        const PENDING_STAR_KEY = 'tms_pending_star';
+        const STAR_HINT_KEY = 'tms_star_hint_shown';
+
+        let sb = null;
+        let lineUser = null;
+        let starredIds = new Set();
+        let starOnly = false;
+        let starsLoadedFor = null;
+        let toastTimer = null;
+        const starBusy = new Set();
+
+        function getSb() {
+            if (sb) return sb;
+            if (window.supabase && typeof window.supabase.createClient === 'function') {
+                sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+            }
+            return sb;
+        }
+
+        function isLineUser(user) {
+            return !!(user && Array.isArray(user.identities) && user.identities.some(function(i) {
+                return i.provider === 'custom:line';
+            }));
+        }
+
+        function lineDisplayName(user) {
+            const m = (user && user.user_metadata) || {};
+            return String(m.full_name || m.name || m.preferred_username || 'LINE').slice(0, 40);
+        }
+
+        function getVisibleEvents() {
+            if (!starOnly) return eventsData;
+            return eventsData.filter(function(ev) { return starredIds.has(String(ev.id)); });
+        }
+
+        function isEventPast(ev, todayStr) {
+            const startD = getEventDatePart(ev.start_date);
+            const endD = ev.end_date ? String(ev.end_date).slice(0, 10) : startD;
+            return (endD || startD) < todayStr;
+        }
+
+        function showToast(message, linkText, linkUrl) {
+            const el = document.getElementById('toast');
+            if (!el) return;
+            el.textContent = message;
+            if (linkText && linkUrl) {
+                const a = document.createElement('a');
+                a.href = linkUrl;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                a.textContent = ' ' + linkText;
+                a.className = 'underline font-bold text-amber-200';
+                el.appendChild(a);
+            }
+            el.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(function() { el.classList.add('hidden'); }, 7000);
+        }
+
+        function starButtonHtml(ev, large) {
+            const t = TEXTS[currentLang];
+            const id = String(ev.id);
+            const title = String(ev.title || '');
+            const on = starredIds.has(id);
+            return '<button type="button" data-star-id="' + escapeHtml(id) + '" data-star-title="' + escapeHtml(title) + '" ' +
+                'onclick="toggleStar(event, \'' + escapeHtml(id) + '\')" ' +
+                'aria-pressed="' + (on ? 'true' : 'false') + '" ' +
+                'aria-label="' + escapeHtml((on ? t.starRemove : t.starAdd) + '：' + title) + '" ' +
+                'title="' + escapeHtml(on ? t.starRemove : t.starAdd) + '" ' +
+                'class="star-btn' + (large ? ' star-btn-lg' : '') + (on ? ' is-on' : '') + '">' +
+                (on ? '&#9733;' : '&#9734;') + '</button>';
+        }
+
+        function syncStarButtons() {
+            const t = TEXTS[currentLang];
+            document.querySelectorAll('[data-star-id]').forEach(function(btn) {
+                const on = starredIds.has(btn.getAttribute('data-star-id'));
+                btn.classList.toggle('is-on', on);
+                btn.textContent = on ? '★' : '☆';
+                btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+                btn.setAttribute('title', on ? t.starRemove : t.starAdd);
+                btn.setAttribute('aria-label', (on ? t.starRemove : t.starAdd) + '：' + (btn.getAttribute('data-star-title') || ''));
+            });
+        }
+
+        function renderAuthUi() {
+            const t = TEXTS[currentLang];
+            const starTotal = eventsData.filter(function(ev) { return starredIds.has(String(ev.id)); }).length;
+
+            document.querySelectorAll('.js-auth-slot').forEach(function(slot) {
+                if (lineUser) {
+                    const name = t.lineUserPrefix + lineDisplayName(lineUser);
+                    slot.innerHTML =
+                        '<span class="text-xs font-semibold text-indigo-950 truncate max-w-[9rem]" title="' + escapeHtml(name) + '">' +
+                            '<span style="color:#047a35">&#9679;</span> ' + escapeHtml(name) +
+                        '</span>' +
+                        '<button type="button" onclick="logoutLine()" class="px-2.5 py-1 bg-indigo-900/10 hover:bg-indigo-900/20 text-indigo-950 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer">' + t.logoutBtn + '</button>';
+                } else {
+                    slot.innerHTML =
+                        '<button type="button" onclick="loginWithLine()" class="px-3 py-1 rounded-lg text-xs font-bold text-white whitespace-nowrap cursor-pointer" style="background:#047a35">' + t.loginBtn + '</button>';
+                }
+            });
+
+            document.querySelectorAll('.js-star-mode-btn').forEach(function(btn) {
+                const countText = lineUser
+                    ? (currentLang === 'zh' ? '（' + starTotal + ' 場）' : ' (' + starTotal + ')')
+                    : '';
+                btn.textContent = t.starMode + countText;
+                btn.setAttribute('aria-pressed', starOnly ? 'true' : 'false');
+                btn.className = 'js-star-mode-btn px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition cursor-pointer ' +
+                    (starOnly
+                        ? 'bg-amber-700 text-white border border-amber-800'
+                        : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300');
+            });
+        }
+
+        function renderStarList() {
+            const section = document.getElementById('starListSection');
+            if (!section) return;
+            if (!starOnly) {
+                section.classList.add('hidden');
+                return;
+            }
+            section.classList.remove('hidden');
+
+            const t = TEXTS[currentLang];
+            const todayStr = formatDateStr(new Date());
+            const starred = eventsData.filter(function(ev) { return starredIds.has(String(ev.id)); });
+            const upcoming = starred.filter(function(ev) { return !isEventPast(ev, todayStr); }).sort(compareEventsByStartTime);
+            const past = starred.filter(function(ev) { return isEventPast(ev, todayStr); }).sort(function(a, b) { return compareEventsByStartTime(b, a); });
+
+            document.getElementById('starListTitle').textContent =
+                t.starListTitle + (currentLang === 'zh' ? '（共 ' + starred.length + ' 場）' : ' (' + starred.length + ')');
+            document.getElementById('starListShowAllBtn').textContent = t.starAll;
+
+            const body = document.getElementById('starListBody');
+            if (starred.length === 0) {
+                body.innerHTML = '<div class="col-span-full rounded-xl bg-white/80 border border-indigo-900/15 p-4 text-xs text-slate-500 text-center">' + escapeHtml(t.starListEmpty) + '</div>';
+                return;
+            }
+            body.innerHTML = upcoming.concat(past).map(function(ev) {
+                const isPast = isEventPast(ev, todayStr);
+                return '<div class="' + (isPast ? 'opacity-60' : '') + '">' +
+                    (isPast ? '<div class="text-[11px] font-semibold text-slate-500 mb-1">' + escapeHtml(t.starPast) + '</div>' : '') +
+                    renderMobileEventCard(ev, true, 'viewDayFromList') +
+                    '</div>';
+            }).join('');
+        }
+
+        function viewDayFromList(dateStr) {
+            selectMobileDay(dateStr);
+            if (window.matchMedia('(min-width: 768px)').matches) {
+                renderCalendar();
+                const mainEl = document.querySelector('main.scroll-frame');
+                if (mainEl) mainEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+        function toggleStarMode() {
+            if (!lineUser) {
+                openLoginPrompt(null);
+                return;
+            }
+            starOnly = !starOnly;
+            renderCalendar();
+        }
+
+        function openLoginPrompt(pendingEventId) {
+            const t = TEXTS[currentLang];
+            const forStar = !!pendingEventId;
+            try {
+                if (pendingEventId) sessionStorage.setItem(PENDING_STAR_KEY, String(pendingEventId));
+                else sessionStorage.removeItem(PENDING_STAR_KEY);
+            } catch (e) {}
+            document.getElementById('loginModalTitle').textContent = forStar ? t.loginStarTitle : t.loginViewTitle;
+            document.getElementById('loginModalBody').textContent = forStar ? t.loginStarBody : t.loginViewBody;
+            document.getElementById('loginModalFriend').textContent = t.loginFriend;
+            document.getElementById('loginModalGo').textContent = t.loginBtn;
+            document.getElementById('loginModalAdd').textContent = t.addFriendBtn;
+            document.getElementById('loginModalCancel').textContent = t.notNow;
+            const modal = document.getElementById('loginModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.getElementById('loginModalGo').focus();
+        }
+
+        function closeLoginPrompt() {
+            const modal = document.getElementById('loginModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function loginWithLine() {
+            const c = getSb();
+            if (!c) return;
+            const { error } = await c.auth.signInWithOAuth({
+                provider: 'custom:line',
+                options: {
+                    redirectTo: location.origin + location.pathname,
+                    scopes: 'openid profile',
+                    queryParams: { bot_prompt: 'aggressive' }
+                }
+            });
+            if (error) {
+                closeLoginPrompt();
+                showToast(TEXTS[currentLang].loginFail + error.message);
+            }
+        }
+
+        async function logoutLine() {
+            const c = getSb();
+            if (c) await c.auth.signOut({ scope: 'local' });
+            await handleSession(null);
+        }
+
+        async function loadStars() {
+            const c = getSb();
+            if (!c || !lineUser) return;
+            const { data, error } = await c.from('mp_user_stars').select('event_id');
+            if (error) {
+                console.error('載入星號失敗:', error);
+                showToast(TEXTS[currentLang].starFail + error.message);
+                return;
+            }
+            starredIds = new Set((data || []).map(function(r) { return String(r.event_id); }));
+            starsLoadedFor = lineUser.id;
+        }
+
+        async function writeStar(eventId, on) {
+            const c = getSb();
+            if (on) {
+                const res = await c.from('mp_user_stars').insert({ user_id: lineUser.id, event_id: eventId });
+                // 23505 = 已經收藏過了，視為成功
+                if (res.error && res.error.code !== '23505') return res.error;
+                return null;
+            }
+            const res = await c.from('mp_user_stars').delete().eq('event_id', eventId).eq('user_id', lineUser.id);
+            return res.error || null;
+        }
+
+        function applyStarLocal(eventId, on) {
+            if (on) starredIds.add(eventId); else starredIds.delete(eventId);
+            if (starOnly) {
+                renderCalendar();
+            } else {
+                syncStarButtons();
+                renderAuthUi();
+            }
+        }
+
+        async function toggleStar(e, eventId) {
+            if (e) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+            const id = String(eventId);
+            if (!lineUser) {
+                openLoginPrompt(id);
+                return;
+            }
+            if (starBusy.has(id)) return;
+            starBusy.add(id);
+            const willStar = !starredIds.has(id);
+            applyStarLocal(id, willStar);
+            const err = await writeStar(id, willStar);
+            starBusy.delete(id);
+            if (err) {
+                applyStarLocal(id, !willStar);
+                showToast(TEXTS[currentLang].starFail + (err.message || err));
+                return;
+            }
+            if (willStar) maybeShowFirstStarHint();
+        }
+
+        function maybeShowFirstStarHint() {
+            try {
+                if (sessionStorage.getItem(STAR_HINT_KEY)) return;
+                sessionStorage.setItem(STAR_HINT_KEY, '1');
+            } catch (e) {}
+            const t = TEXTS[currentLang];
+            showToast(t.starFirstHint, t.addFriendLink, LINE_OA_ADD_URL);
+        }
+
+        async function applyPendingStar() {
+            let id = null;
+            try {
+                id = sessionStorage.getItem(PENDING_STAR_KEY);
+                sessionStorage.removeItem(PENDING_STAR_KEY);
+            } catch (e) {}
+            if (!id || !lineUser) return;
+            if (!eventsData.some(function(ev) { return String(ev.id) === id; })) return;
+            if (starredIds.has(id)) return;
+            const err = await writeStar(id, true);
+            if (err) {
+                showToast(TEXTS[currentLang].starFail + (err.message || err));
+                return;
+            }
+            starredIds.add(id);
+            maybeShowFirstStarHint();
+        }
+
+        async function handleSession(session) {
+            const user = (session && session.user && isLineUser(session.user)) ? session.user : null;
+            if (!user) {
+                lineUser = null;
+                starredIds = new Set();
+                starOnly = false;
+                starsLoadedFor = null;
+                renderCalendar();
+                return;
+            }
+            const unchanged = lineUser && lineUser.id === user.id && starsLoadedFor === user.id;
+            lineUser = user;
+            if (unchanged) {
+                renderAuthUi();
+                return;
+            }
+            await loadStars();
+            await applyPendingStar();
+            renderCalendar();
+        }
+
+        async function initAuth() {
+            const c = getSb();
+            if (!c) return;
+            c.auth.onAuthStateChange(function(event, session) {
+                if (event === 'INITIAL_SESSION') return;
+                // 不要在這個回呼裡直接呼叫 Supabase，延後一拍避免卡住
+                setTimeout(function() { handleSession(session); }, 0);
+            });
+            const { data } = await c.auth.getSession();
+            await handleSession(data ? data.session : null);
+        }
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') closeLoginPrompt();
+        });
+
         function changeMonth(direction) {
             currentMonth += direction;
             if (currentMonth > 11) {
@@ -1012,6 +1479,7 @@
         document.addEventListener('DOMContentLoaded', async function() {
             renderCalendar();
             await refreshEventsAndRender();
+            await initAuth();
         });
     </script>
 </body>

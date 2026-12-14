@@ -353,11 +353,12 @@ function parseStops(text, todayStr) {
     const re = new RegExp(LOC_LABEL + LOC_SEP + '([^\\n\\r]{2,60}?)' + LOC_STOP, 'g');
     const hits = [...t.matchAll(re)];
     const stops = [];
+    const dropped = [];
     const seenKey = new Set();
     for (let i = 0; i < hits.length; i++) {
         const block = t.slice(hits[i].index, i + 1 < hits.length ? hits[i + 1].index : hits[i].index + 500);
         const d = block.match(/(?:日期|Date)\s*[:：｜|]?\s*(?:(20\d{2})\s*[.\/\-年]\s*)?(\d{1,2})\s*[.\/\-月]\s*(\d{1,2})/);
-        if (!d) return null;
+        if (!d) { dropped.push(clean(hits[i][1], 60)); continue; }
         const year = d[1] ? Number(d[1]) : Number(todayStr.slice(0, 4));
         const mm = String(d[2]).padStart(2, '0'), dd = String(d[3]).padStart(2, '0');
         let date = `${year}-${mm}-${dd}`;
@@ -368,7 +369,7 @@ function parseStops(text, todayStr) {
         seenKey.add(key);
         stops.push({ guess, start: { date, time: findStartTime(block) }, n: stops.length + 1 });
     }
-    return stops.length >= 2 ? stops : null;
+    return stops.length >= 2 ? { stops, dropped, all: hits.map((h) => clean(h[1], 40)) } : { stops: [], dropped, all: hits.map((h) => clean(h[1], 40)) };
 }
 
 // 在「已知場地」清單裡找：名稱相符、而且只對應到一個縣市，才採用
@@ -413,8 +414,10 @@ export function buildCandidate(pageUrl, source, page, ai, todayStr, knownVenues 
         const labelRe = new RegExp(LOC_LABEL + LOC_SEP + '([^\\n\\r]{2,60}?)' + LOC_STOP, 'g');
         const labelled = new Set([...page.text.slice(0, 6000).matchAll(labelRe)].map((m) => normalizeTitle(m[1])));
         if (labelled.size >= 2 && !(ld && ld.startDate)) {
-            const stops = parseStops(page.text, todayStr);
-            return stops ? { decision: 'multi', title, stops } : { decision: 'skipped_multi', title };
+            const ps = parseStops(page.text, todayStr);
+            return ps.stops.length >= 2
+                ? { decision: 'multi', title, stops: ps.stops, dropped: ps.dropped }
+                : { decision: 'skipped_multi', title, venueGuess: '看到的地點=[' + ps.all.join(' / ') + ']；有日期的站=' + ps.stops.length };
         }
     }
 
@@ -691,6 +694,7 @@ async function main() {
         if (preliminary.decision === 'multi') {
             // 巡迴頁：一站一筆，每站各自判斷日期／場地／縣市
             cands = preliminary.stops.map((stp) => buildCandidate(url, src, page, null, today, knownVenues, stp));
+            for (const d of preliminary.dropped || []) { st.skipped++; skippedList.push(`skipped_stop_nodate：${preliminary.title}｜場地：${d} ${url}`); }
         } else {
             let cand = preliminary;
             // 通過關鍵字初篩（或只差日期／縣市／場地資料）的頁面，才交給 Gemini 補齊，節省額度

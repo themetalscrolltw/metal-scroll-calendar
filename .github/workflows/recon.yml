@@ -1,0 +1,36 @@
+name: recon-page
+
+# 手動執行的「勘查工具」：用瀏覽器打開指定網頁，印出渲染後的內容與資料接口。只讀，不寫入任何資料。
+on:
+  workflow_dispatch:
+    inputs:
+      urls:
+        description: '要勘查的網址（最多 4 個，用空格或換行分開）'
+        type: string
+        default: 'https://go.fansi.me/allevents https://go.fansi.me/events/500058'
+      hosts:
+        description: '允許的網站網域'
+        type: string
+        default: 'go.fansi.me'
+
+permissions:
+  contents: read
+
+jobs:
+  recon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RECON_URLS: ${{ inputs.urls }}
+      RECON_HOSTS: ${{ inputs.hosts }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: 安裝瀏覽器
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: 勘查
+        run: node scripts/recon.mjs

@@ -52,11 +52,20 @@ export function extractLineup(lines) {
 }
 
 // 陣容欄抓不到時，退而求其次：從標題猜「主角樂團」（例如 BORIS "PINK" 20TH → BORIS）
+// 不像樂團名稱的字串（城市、場次、日期、活動用語）
+const CITY = /^(台北|臺北|新北|桃園|新竹|台中|臺中|台南|臺南|高雄|基隆|嘉義|花蓮|宜蘭|屏東|taipei|taichung|taichung|tainan|kaohsiung|hsinchu|taoyuan|keelung|chiayi|hualien|yilan|新北市|台北市|台中市|高雄市)\s*(站|場|場次|專場|演出)?$/i;
+export function isJunkBand(t) {
+    const s = String(t).trim();
+    const noCity = s.replace(/(台北|臺北|新北|桃園|新竹|台中|臺中|台南|臺南|高雄|基隆|嘉義|花蓮|宜蘭|屏東|taipei|taichung|tainan|kaohsiung|hsinchu|taoyuan|chung)/ig, '').replace(/[站場\s]/g, '');
+    return !s || !noCity || /年終/.test(s) || /^[\d\s.\-/:()（）]+$/.test(s) || CITY.test(s) || /(站|場|場次|年終|粉絲見面會|線上購票|巡迴|專場|演唱會|音樂會|發片|系列)$/.test(s) ||
+        /(線上購票|粉絲見面會|演唱會|音樂會)/.test(s);
+}
+
 export function bandFromTitle(title) {
     let t = String(title || '').replace(/[【\[][^】\]]*[】\]]/g, ' ').replace(/《[^》]*》/g, ' ').replace(/[「『“"][^」』”"]*[」』”"]/g, ' ');
     t = t.split(/\s+(?:live|tour|in\s+taipei|in\s+taiwan|asia|world|anniversary|\d+(?:st|nd|rd|th))\b|[（(:：｜|\-–—]/i)[0];
     t = cleanBandName(t);
-    return t.length >= 2 && t.length <= 40 ? [t] : [];
+    return t.length >= 2 && t.length <= 40 && !isJunkBand(t) ? [t] : [];
 }
 
 // ---------- 已知金屬樂團集合（你自己已上架活動的陣容） ----------

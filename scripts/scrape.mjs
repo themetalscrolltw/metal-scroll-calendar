@@ -106,7 +106,7 @@ function collectEvents(node, out) {
     if (types.some((t) => /^EventSeries$/.test(String(t)))) {
         for (const sub of [].concat(node.subEvent || [])) {
             if (!sub || typeof sub !== 'object') continue;
-            out.push({ ...sub, name: sub.name || node.name, description: sub.description || node.description, _series: true });
+            out.push({ ...sub, name: node.name || sub.name, description: sub.description || node.description, _series: true });
         }
         return;
     }
@@ -198,7 +198,7 @@ export function findDateInText(text, todayStr) {
 // 把一個活動頁整理成候選資料
 // ---------------------------------------------------------------------------
 const clean = (s, max) => String(s || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
-const SITE_SUFFIX = /\s*[|｜\-–—]\s*(KKTIX|iNDIEVOX|ACCUPASS|Accupass|活動通|拓元|tixCraft|遠大|ticket\s*plus|FANSI\s*GO)\b.*$/i;
+const SITE_SUFFIX = /(?:\s*[・･]\s*線上購票)?\s*[|｜\-–—]\s*(KKTIX|iNDIEVOX|ACCUPASS|Accupass|活動通|拓元|tixCraft|遠大|ticket\s*plus|FANSI\s*GO)\b.*$/i;
 
 function ldLocation(ld) {
     const loc = Array.isArray(ld && ld.location) ? ld.location[0] : (ld && ld.location);
@@ -432,7 +432,7 @@ export function buildCandidate(pageUrl, source, page, ai, todayStr, knownVenues 
     const byBands = !metal.hit && opts.metalOverride && opts.metalOverride.hit ? opts.metalOverride : null;
     if (!metal.hit && !byBands && !(ai && ai.is_metal_show === true)) return { decision: 'not_metal' };
 
-    const title = clean((ai && ai.title) || (ld && ld.name) || page.title.replace(SITE_SUFFIX, ''), 120);
+    const title = clean(((ai && ai.title) || (ld && ld.name) || page.title.replace(SITE_SUFFIX, '')).replace(/^\s*\d{1,2}[./]\d{1,2}\s*\((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\.?\)\s*/i, ''), 120);
     if (!title) return { decision: 'skipped_notitle' };
 
     // 同一頁出現兩個以上不同的「地點」＝巡迴：拆成一站一筆（由 main 逐站呼叫）
@@ -658,7 +658,7 @@ async function main() {
     requireEnv(['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']);
     const today = taipeiToday();
     const delayMs = Number(env('SCRAPE_DELAY_MS', '1200'));
-    const maxDetail = Number(env('MAX_DETAIL_PAGES', '40'));
+    const maxDetail = Number(env('MAX_DETAIL_PAGES', '60'));
     const aiBudget = { left: Number(env('GEMINI_MAX_CALLS', '40')) };
     const sources = loadSources();
     console.log(`開始爬蟲｜台灣日期 ${today}｜${DRY_RUN ? '試跑模式（不寫入、不發 LINE）' : '正式模式'}｜Gemini ${env('GEMINI_API_KEY') ? '已啟用' : '未啟用（用一般規則）'}`);

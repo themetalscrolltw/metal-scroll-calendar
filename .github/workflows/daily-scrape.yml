@@ -1,0 +1,51 @@
+name: daily-scrape
+
+on:
+  schedule:
+    # 每天 00:05（UTC）＝ 台灣時間 08:05。GitHub 的排程有時會晚幾分鐘到幾十分鐘，屬正常現象。
+    - cron: '5 0 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '只試跑（不寫入資料庫、不發 LINE）'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-scrape
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SUPABASE_URL: https://ybbwdtndrnnvfkeiclji.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
+      ADMIN_LINE_USER_ID: ${{ secrets.ADMIN_LINE_USER_ID }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      # 排程自動執行時一律是正式模式；手動執行時依你勾選的「只試跑」決定
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 爬蟲：抓新場次放進待審核
+        id: scrape
+        continue-on-error: true
+        run: node scripts/scrape.mjs
+
+      - name: 提醒：演出前 3 天 LINE 通知
+        if: always()
+        run: node scripts/remind.mjs
+
+      - name: 爬蟲若失敗，讓這次執行顯示紅燈
+        if: steps.scrape.outcome == 'failure'
+        run: exit 1

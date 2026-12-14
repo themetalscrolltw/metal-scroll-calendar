@@ -523,7 +523,7 @@ export function sanitizeAi(obj) {
 // ---------------------------------------------------------------------------
 const robotsCache = new Map();
 
-function robotsRulesFor(text) {
+export function robotsRulesFor(text) {
     const rules = [];
     let applies = false;
     let prevWasAgent = false;
@@ -545,7 +545,7 @@ function robotsRulesFor(text) {
     return rules;
 }
 
-async function robotsAllowed(url) {
+export async function robotsAllowed(url) {
     const u = new URL(url);
     if (!robotsCache.has(u.origin)) {
         try {

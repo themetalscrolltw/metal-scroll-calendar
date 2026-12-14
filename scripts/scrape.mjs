@@ -717,7 +717,9 @@ async function main() {
     const getBandCtx = async () => {
         if (!bandCtx) {
             bandCtx = makeBandContext(await loadKnownMetalBands(), await loadBandCache());
-            bandCtx.selfTest = await mbSelfTest();
+            bandCtx.selfTest = await mbSelfTest(bandCtx);
+            if (env('LASTFM_API_KEY')) console.log('  已設定 Last.fm 金鑰，會作為查詢來源之一');
+            if (env('DISCOGS_TOKEN')) console.log('  已設定 Discogs，會作為查詢來源之一');
             console.log('  MusicBrainz 連線自我檢查：' + bandCtx.selfTest);
         }
         return bandCtx;
@@ -854,7 +856,7 @@ async function main() {
         lines.push(`| ${s.name} | ${s.enabled ? '啟用' : '關閉'} | ${s.lists}/${s.lists + s.listFail} | ${s.links} | ${s.fresh} | ${s.detail}（失敗 ${s.detailFail}） | ${s.notMetal} | ${s.inserted} | ${s.skipped} | ${s.dup} |`);
     }
     const summary = lines.join('\n');
-    const bandInfo = bandCtx ? `MusicBrainz：${bandCtx.selfTest}；本次查詢 ${bandCtx.stats.found + bandCtx.stats.none + bandCtx.stats.err} 次（找到 ${bandCtx.stats.found}、查無 ${bandCtx.stats.none}、失敗 ${bandCtx.stats.err}）` : '';
+    const bandInfo = bandCtx ? `MusicBrainz：${bandCtx.selfTest}；本次查詢 ${bandCtx.stats.found + bandCtx.stats.none + bandCtx.stats.err} 次（找到 ${bandCtx.stats.found}、查無 ${bandCtx.stats.none}、失敗 ${bandCtx.stats.err}）${env('LASTFM_API_KEY') ? `；Last.fm 找到 ${bandCtx.stats.lfFound || 0}、查無 ${bandCtx.stats.lfNone || 0}、失敗 ${bandCtx.stats.lfErr || 0}` : '；未設定 Last.fm'}${env('GEMINI_API_KEY') ? `；Gemini＋Google 搜尋 回答 ${bandCtx.stats.gm || 0}、失敗 ${bandCtx.stats.gmErr || 0}` : '；未設定 Gemini'}${env('DISCOGS_TOKEN') ? `；Discogs 找到 ${bandCtx.stats.dcFound || 0}、查無 ${bandCtx.stats.dcNone || 0}、失敗 ${bandCtx.stats.dcErr || 0}` : '；未設定 Discogs'}${bandCtx.mbDown ? '；MusicBrainz 本次已停用' : ''}` : '';
     if (bandInfo) console.log('\n' + bandInfo);
     if (bandUnknown.length) console.log('\n查不到曲風的樂團（沒有收進來；若你知道是金屬，可手動投稿）：\n' + bandUnknown.slice(0, 30).join('\n'));
     console.log('\n' + summary);

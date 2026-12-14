@@ -11,7 +11,7 @@ import {
     normalizeTitle, normalizeCounty, findCounty, COUNTIES, linePush, sleep,
 } from './lib.mjs';
 import { openBrowser } from './render.mjs';
-import { extractLineup, bandFromTitle, loadKnownMetalBands, loadBandCache, classifyBands, makeBandContext } from './bands.mjs';
+import { extractLineup, bandFromTitle, loadKnownMetalBands, loadBandCache, classifyBands, makeBandContext, mbSelfTest } from './bands.mjs';
 
 const ADMIN_URL = 'https://themetalscrolltw.github.io/metal-scroll-calendar/admin.html';
 const USER_AGENT = 'MetalScrollBot/1.0 (+https://themetalscrolltw.github.io/metal-scroll-calendar/)';
@@ -715,7 +715,11 @@ async function main() {
     // 用樂團名稱判斷曲風（用到才載入資料）
     let bandCtx = null;
     const getBandCtx = async () => {
-        if (!bandCtx) bandCtx = makeBandContext(await loadKnownMetalBands(), await loadBandCache());
+        if (!bandCtx) {
+            bandCtx = makeBandContext(await loadKnownMetalBands(), await loadBandCache());
+            bandCtx.selfTest = await mbSelfTest();
+            console.log('  MusicBrainz 連線自我檢查：' + bandCtx.selfTest);
+        }
         return bandCtx;
     };
     const bandUnknown = []; // 查不到曲風的樂團（給你參考：可能是金屬但我們不確定）
@@ -850,12 +854,15 @@ async function main() {
         lines.push(`| ${s.name} | ${s.enabled ? '啟用' : '關閉'} | ${s.lists}/${s.lists + s.listFail} | ${s.links} | ${s.fresh} | ${s.detail}（失敗 ${s.detailFail}） | ${s.notMetal} | ${s.inserted} | ${s.skipped} | ${s.dup} |`);
     }
     const summary = lines.join('\n');
+    const bandInfo = bandCtx ? `MusicBrainz：${bandCtx.selfTest}；本次查詢 ${bandCtx.stats.found + bandCtx.stats.none + bandCtx.stats.err} 次（找到 ${bandCtx.stats.found}、查無 ${bandCtx.stats.none}、失敗 ${bandCtx.stats.err}）` : '';
+    if (bandInfo) console.log('\n' + bandInfo);
     if (bandUnknown.length) console.log('\n查不到曲風的樂團（沒有收進來；若你知道是金屬，可手動投稿）：\n' + bandUnknown.slice(0, 30).join('\n'));
     console.log('\n' + summary);
     if (skippedList.length) console.log('\n被略過的場次（缺資料、或同一頁有多場巡迴，請必要時手動投稿）：\n' + skippedList.slice(0, 30).join('\n'));
     if (env('GITHUB_STEP_SUMMARY')) {
         appendFileSync(env('GITHUB_STEP_SUMMARY'),
             `## 爬蟲結果（${today}）${DRY_RUN ? '・試跑' : ''}\n\n${summary}\n\n新增 ${inserted.length} 筆待審核。\n` +
+            (bandInfo ? `\n${bandInfo}\n` : '') +
             (inserted.some((c) => c.reason) ? `\n依樂團判斷收進來的：\n${inserted.filter((c) => c.reason).map((c) => '- ' + c.title + '｜' + c.reason).join('\n')}\n` : '') +
             (bandUnknown.length ? `\n<details><summary>查不到曲風的樂團 ${bandUnknown.length} 場（沒有收進來）</summary>\n\n\`\`\`\n${bandUnknown.join('\n')}\n\`\`\`\n</details>\n` : '') +
             (skippedList.length ? `\n<details><summary>略過 ${skippedList.length} 筆</summary>\n\n\`\`\`\n${skippedList.join('\n')}\n\`\`\`\n</details>\n` : ''));

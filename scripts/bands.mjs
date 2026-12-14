@@ -24,11 +24,13 @@ function cleanBandName(s) {
     return String(s || '').replace(/^[>_\-–—•★☆●・*·\s]+/, '').replace(/\s+/g, ' ').replace(/[。.;；]+$/, '').trim();
 }
 
+const JUNK_LINE = /(NTD|TWD|\$|＄|\d\s*[AP]M\b|\d{1,2}:\d{2}|學生|預售|現場票|全票|優待|票價|售票|ADVANCE|DOOR\b)/i;
+
 function splitBands(s) {
     return String(s || '')
         .split(/\s*(?:、|，|,|\/|／|＋|\+|\bw\/|\bwith\b|\s[xX×]\s)\s*/)
         .map(cleanBandName)
-        .filter((n) => n.length >= 2 && n.length <= 60 && !/^(and|more|special guest|guest|tba|tbc|嘉賓|更多|待公布|待定)$/i.test(n));
+        .filter((n) => n.length >= 2 && n.length <= 60 && !JUNK_LINE.test(n) && !/^(and|more|special guest|guest|tba|tbc|嘉賓|更多|待公布|待定)$/i.test(n));
 }
 
 export function extractLineup(lines) {
@@ -57,11 +59,17 @@ const CITY = /^(台北|臺北|新北|桃園|新竹|台中|臺中|台南|臺南|�
 export function isJunkBand(t) {
     const s = String(t).trim();
     const noCity = s.replace(/(台北|臺北|新北|桃園|新竹|台中|臺中|台南|臺南|高雄|基隆|嘉義|花蓮|宜蘭|屏東|taipei|taichung|tainan|kaohsiung|hsinchu|taoyuan|chung)/ig, '').replace(/[站場\s]/g, '');
-    return !s || !noCity || /年終/.test(s) || /^[\d\s.\-/:()（）]+$/.test(s) || CITY.test(s) || /(站|場|場次|年終|粉絲見面會|線上購票|巡迴|專場|演唱會|音樂會|發片|系列)$/.test(s) ||
+    return !s || !noCity || JUNK_LINE.test(s) || /年終/.test(s) || /^[\d\s.\-/:()（）]+$/.test(s) || CITY.test(s) || /(站|場|場次|年終|粉絲見面會|線上購票|巡迴|專場|演唱會|音樂會|發片|系列)$/.test(s) ||
         /(線上購票|粉絲見面會|演唱會|音樂會)/.test(s);
 }
 
 export function bandFromTitle(title) {
+    // 「« 活動名 » A、B、C」或「《活動名》A、B」：括號後面通常是參加的樂團
+    const afterBracket = String(title || '').replace(/[・･]\s*線上購票.*$/, '').match(/[»》」』]\s*([^»》「『«《]+)$/);
+    if (afterBracket) {
+        const list = splitBands(afterBracket[1]).filter((n) => !isJunkBand(n));
+        if (list.length) return list.slice(0, 8);
+    }
     let t = String(title || '').replace(/[【\[][^】\]]*[】\]]/g, ' ').replace(/《[^》]*》/g, ' ').replace(/[「『“"][^」』”"]*[」』”"]/g, ' ');
     t = t.split(/\s+(?:live|tour|in\s+taipei|in\s+taiwan|asia|world|anniversary|\d+(?:st|nd|rd|th))\b|[（(:：｜|\-–—]/i)[0];
     t = cleanBandName(t);
@@ -176,8 +184,10 @@ export async function classifyBands(names, ctx) {
             try {
                 if (ctx.mbDelayMs) await sleep(ctx.mbDelayMs);
                 const r = await (ctx.lookup || musicBrainzLookup)(name);
-                if (r.found) row = { is_metal: !!r.isMetal, genres: r.genres, source: 'MusicBrainz' };
+                if (r.found) { row = { is_metal: !!r.isMetal, genres: r.genres, source: 'MusicBrainz' }; if (ctx.stats) ctx.stats.found++; }
+                else if (ctx.stats) ctx.stats.none++;
             } catch (err) {
+                if (ctx.stats) ctx.stats.err++;
                 console.warn(`  （MusicBrainz 查詢失敗：${name}｜${String(err.message || err).slice(0, 60)}）`);
             }
         }
@@ -200,9 +210,20 @@ export async function classifyBands(names, ctx) {
 
 export function makeBandContext(known, cache) {
     return {
+        stats: { found: 0, none: 0, err: 0 },
         known, cache,
         mbBudget: { left: Number(env('MB_MAX_LOOKUPS', '60')) },
         geminiBudget: { left: Number(env('GEMINI_BAND_MAX_CALLS', '20')) },
         mbDelayMs: Number(env('MB_DELAY_MS', '1100')),
     };
+}
+
+// 開跑時用一個一定存在的樂團確認 MusicBrainz 查得到（只花 1 次查詢），讓你一眼看出「查不到」是正常還是連線有問題
+export async function mbSelfTest() {
+    try {
+        const r = await musicBrainzLookup('Metallica');
+        return r.found ? (r.isMetal ? '正常（Metallica → metal）' : '連得上，但標籤判斷異常（Metallica 沒被判為金屬）') : '連得上，但查不到 Metallica（異常）';
+    } catch (err) {
+        return '連線失敗：' + String(err.message || err).slice(0, 80);
+    }
 }

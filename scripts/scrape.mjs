@@ -31,6 +31,8 @@ export const DEFAULT_SOURCES = [
     },
     {
         id: 'indievox', name: 'iNDIEVOX', home: 'https://www.indievox.com', enabled: true,
+        // 列表頁底部有「載入更多」按鈕：只有列表頁用瀏覽器按到底，活動頁仍用一般方式讀取
+        renderList: true, loadMore: 10, maxNew: 60,
         listUrls: () => ['https://www.indievox.com/activity/list'],
         linkPattern: /^https?:\/\/www\.indievox\.com\/activity\/detail\/[A-Za-z0-9_-]+$/i,
     },
@@ -732,12 +734,16 @@ async function main() {
         return browser;
     };
     const fetchPage = async (src, url, opts = {}) => {
-        if (!src.render) return httpGet(url, opts.delayMs ?? delayMs);
-        if (!(await robotsAllowed(url))) return { ok: false, status: 'robots', text: '' };
+        const listRender = !src.render && opts.list && src.renderList;
+        if (!src.render && !listRender) return httpGet(url, opts.delayMs ?? delayMs);
+        const fallback = () => (listRender ? httpGet(url, opts.delayMs ?? delayMs) : null);
+        if (!(await robotsAllowed(url))) return fallback() || { ok: false, status: 'robots', text: '' };
         const b = await getBrowser();
-        if (!b) return { ok: false, status: 'no-browser', text: '' };
+        if (!b) return fallback() || { ok: false, status: 'no-browser', text: '' };
         await sleep(delayMs + 1800);
-        return b.get(url, { scrolls: opts.scrolls || 0 });
+        const r = await b.get(url, { scrolls: opts.scrolls || 0, loadMore: listRender ? (src.loadMore || 0) : 0 });
+        if (!r.ok && listRender) return httpGet(url, opts.delayMs ?? delayMs); // 瀏覽器失敗就退回一般讀取
+        return r;
     };
 
     // 用樂團名稱判斷曲風（用到才載入資料）
@@ -771,10 +777,11 @@ async function main() {
         for (let li = 0; li < listQueue.length; li++) {
             const listUrl = listQueue[li];
             if (consecutiveFail >= 3) break;
-            const res = await fetchPage(src, listUrl, { scrolls: 3 });
+            const res = await fetchPage(src, listUrl, { scrolls: 3, list: true });
             if (!res.ok) { st.listFail++; consecutiveFail++; console.warn(`  [${src.name}] 列表讀取失敗 ${res.status}：${listUrl}`); continue; }
             consecutiveFail = 0;
             st.lists++;
+            if (res.clicks) console.log(`  [${src.name}] 列表按了 ${res.clicks} 次「載入更多」`);
             const before = found.size;
             for (const l of parseHtml(res.text, res.finalUrl || listUrl).links) if (src.linkPattern.test(l)) found.add(l);
             if (src.paginate !== 0 && found.size > before) {

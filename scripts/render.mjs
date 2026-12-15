@@ -13,7 +13,7 @@ export async function openBrowser(userAgent) {
     const browser = await chromium.launch();
     const ctx = await browser.newContext({ userAgent, locale: 'zh-TW', viewport: { width: 1280, height: 900 } });
     return {
-        async get(url, { scrolls = 0 } = {}) {
+        async get(url, { scrolls = 0, loadMore = 0 } = {}) {
             const page = await ctx.newPage();
             try {
                 const resp = await page.goto(url, { waitUntil: 'networkidle', timeout: 45000 }).catch(async (err) => {
@@ -27,8 +27,31 @@ export async function openBrowser(userAgent) {
                     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
                     await sleep(1500);
                 }
+                // 「載入更多」：像一般訪客一樣一直按，直到按鈕消失或連結不再增加（最多 loadMore 次）
+                let clicks = 0;
+                if (loadMore > 0) {
+                    const btnRe = /載入更多|加載更多|顯示更多|更多活動|load\s*more|show\s*more/i;
+                    const countLinks = () => page.evaluate(() => document.querySelectorAll('a[href]').length).catch(() => 0);
+                    let last = await countLinks();
+                    for (let i = 0; i < loadMore; i++) {
+                        const btn = page.locator('button, a, [role=button], div, span').filter({ hasText: btnRe }).last();
+                        const target = (await page.locator('button, a, [role=button]').filter({ hasText: btnRe }).count())
+                            ? page.locator('button, a, [role=button]').filter({ hasText: btnRe }).last() : btn;
+                        if (!(await target.count()) || !(await target.isVisible().catch(() => false))) break;
+                        try {
+                            await target.scrollIntoViewIfNeeded({ timeout: 3000 });
+                            await target.click({ timeout: 5000 });
+                        } catch { break; }
+                        clicks++;
+                        await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
+                        await sleep(1500);
+                        const now = await countLinks();
+                        if (now <= last) break; // 按了也沒有新內容就停
+                        last = now;
+                    }
+                }
                 const html = (await page.content()).slice(0, 3_000_000);
-                return { ok: true, status, text: html, finalUrl: page.url() };
+                return { ok: true, status, text: html, finalUrl: page.url(), clicks };
             } catch (err) {
                 return { ok: false, status: String(err.message || err).slice(0, 80), text: '' };
             } finally {

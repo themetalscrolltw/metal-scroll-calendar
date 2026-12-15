@@ -32,7 +32,7 @@ export const DEFAULT_SOURCES = [
     {
         id: 'indievox', name: 'iNDIEVOX', home: 'https://www.indievox.com', enabled: true,
         // 列表頁底部有「載入更多」按鈕：只有列表頁用瀏覽器按到底，活動頁仍用一般方式讀取
-        renderList: true, loadMore: 10, maxNew: 60,
+        renderList: true, loadMore: 40, maxNew: 150,
         listUrls: () => ['https://www.indievox.com/activity/list'],
         linkPattern: /^https?:\/\/www\.indievox\.com\/activity\/detail\/[A-Za-z0-9_-]+$/i,
     },
@@ -675,7 +675,7 @@ async function main() {
     requireEnv(['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']);
     const today = taipeiToday();
     const delayMs = Number(env('SCRAPE_DELAY_MS', '1200'));
-    const maxDetail = Number(env('MAX_DETAIL_PAGES', '100'));
+    const maxDetail = Number(env('MAX_DETAIL_PAGES', '220'));
     const aiBudget = { left: Number(env('GEMINI_MAX_CALLS', '40')) };
     const sources = loadSources();
     console.log(`開始爬蟲｜台灣日期 ${today}｜${DRY_RUN ? '試跑模式（不寫入、不發 LINE）' : '正式模式'}｜Gemini ${env('GEMINI_API_KEY') ? '已啟用' : '未啟用（用一般規則）'}`);

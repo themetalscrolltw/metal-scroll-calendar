@@ -265,7 +265,7 @@
         <main class="scroll-frame rounded-2xl p-4 sm:p-5 md:p-7 overflow-visible mb-4">
             <div class="desktop-calendar-view">
                 <div class="flex items-center justify-between text-xs text-indigo-950/65 mb-4 px-1">
-                    <span id="desktopHintText" class="font-medium tracking-wide">▣ 滑鼠移至演出項目可查看完整資訊與售票連結</span>
+                    <span id="desktopHintText" class="font-medium tracking-wide">▣ 滑鼠移至演出項目可查看完整資訊與售票連結；同一天場次較多時，點數字展開當日清單</span>
                 </div>
 
                 <div id="desktopWeekdayHeaders" class="grid grid-cols-7 gap-2 text-center font-bold text-xs md:text-sm mb-3">
@@ -319,6 +319,17 @@
         </section>
     </div>
 
+    <!-- 電腦版：同一天多場演出的展開視窗 -->
+    <div id="dayModal" class="hidden fixed inset-0 z-[55] bg-slate-900/55 backdrop-blur-sm items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="dayModalTitle" onclick="if (event.target === this) closeDayModal()">
+        <div class="bg-[#faf8f3] rounded-2xl max-w-lg w-full shadow-xl border border-indigo-900/20 flex flex-col" style="max-height:85vh">
+            <div class="flex items-center justify-between gap-3 px-5 py-3 border-b border-indigo-900/15 shrink-0">
+                <h3 id="dayModalTitle" class="text-sm font-bold text-indigo-950"></h3>
+                <button type="button" id="dayModalClose" onclick="closeDayModal()" class="w-8 h-8 rounded-full text-slate-500 hover:bg-slate-200/70 text-lg leading-none cursor-pointer" aria-label="Close">&times;</button>
+            </div>
+            <div id="dayModalBody" class="p-4 space-y-3 overflow-y-auto"></div>
+        </div>
+    </div>
+
     <!-- 登入提示視窗 -->
     <div id="loginModal" class="hidden fixed inset-0 z-[60] bg-slate-900/55 backdrop-blur-sm items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle" onclick="if (event.target === this) closeLoginPrompt()">
         <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-indigo-900/20">
@@ -326,6 +337,7 @@
             <p id="loginModalBody" class="text-sm text-slate-700 leading-relaxed mb-4"></p>
             <div class="flex flex-col gap-2">
                 <button type="button" id="loginModalGo" onclick="loginWithLine()" class="w-full py-2.5 rounded-xl text-sm font-bold text-white cursor-pointer" style="background:#047a35"></button>
+                <a id="loginModalFriend" href="https://line.me/R/ti/p/@328zhpyy" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 rounded-xl text-sm font-bold text-center cursor-pointer border border-green-700/40 text-green-800 hover:bg-green-50"></a>
                 <button type="button" id="loginModalCancel" onclick="closeLoginPrompt()" class="w-full py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"></button>
             </div>
         </div>
@@ -401,7 +413,7 @@
                 jumpDate: '跳至日期',
                 backToToday: '回今天',
                 searchPlaceholder: '搜尋團名、活動名稱、場地或縣市...',
-                desktopHint: '▣ 滑鼠移至演出項目可查看完整資訊與售票連結',
+                desktopHint: '▣ 滑鼠移至演出項目可查看完整資訊與售票連結；同一天場次較多時，點數字展開當日清單',
                 weekdays: ['日', '一', '二', '三', '四', '五', '六'],
                 monthsShort: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
                 yearSuffix: '年',
@@ -431,6 +443,10 @@
                 loginStarBody: '用 LINE 登入後，就能收藏想去的演出，之後隨時在「★ 我的星號活動」查看。',
                 loginViewTitle: '登入後查看你的星號活動',
                 loginViewBody: '用 LINE 登入後，就能在這裡看到你收藏過的所有演出。',
+                addFriend: '加入官方帳號好友',
+                dayCount: function(n) { return n + ' 場演出'; },
+                dayCountHint: '點開查看',
+                dayModalTitle: function(d, n) { return d + ' 演出活動（共 ' + n + ' 場）'; },
                 notNow: '先不用'
             },
             en: {
@@ -440,7 +456,7 @@
                 jumpDate: 'Jump to',
                 backToToday: 'Today',
                 searchPlaceholder: 'Search band, event, venue, or city...',
-                desktopHint: '▣ Hover over an event to view full details and ticket link',
+                desktopHint: '▣ Hover over an event to view details and ticket link; days with many shows can be opened by clicking the count',
                 weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
                 monthsShort: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
                 yearSuffix: '',
@@ -470,6 +486,10 @@
                 loginStarBody: 'Log in with LINE to save the shows you want to see, and find them any time under "★ My starred shows".',
                 loginViewTitle: 'Log in to see your starred shows',
                 loginViewBody: 'Log in with LINE to see every show you have starred.',
+                addFriend: 'Add our official account',
+                dayCount: function(n) { return n + (n === 1 ? ' show' : ' shows'); },
+                dayCountHint: 'Click to view',
+                dayModalTitle: function(d, n) { return d + ' Events (' + n + ')'; },
                 notNow: 'Not now'
             }
         };
@@ -755,6 +775,7 @@
             renderMobileMonthlyView();
             renderAuthUi();
             renderStarList();
+            renderDayModal();
         }
 
         function syncMobileDateInput() {
@@ -1016,6 +1037,48 @@
             );
         }
 
+        // 電腦版：同一天達到這個場次數就改成只顯示數字，點開後在視窗裡往下滑看每一場
+        const DESKTOP_COLLAPSE_AT = 2;
+        let openDayModalDate = null;
+
+        function getDayEvents(dateStr) {
+            return getVisibleEvents()
+                .filter(function(ev) {
+                    return ev.start_date && getEventDatePart(ev.start_date) === dateStr;
+                })
+                .sort(compareEventsByStartTime);
+        }
+
+        function renderDayModal() {
+            if (!openDayModalDate) return;
+            const t = TEXTS[currentLang];
+            const list = getDayEvents(openDayModalDate);
+            if (list.length === 0) { closeDayModal(); return; }
+            document.getElementById('dayModalTitle').textContent = t.dayModalTitle(openDayModalDate, list.length);
+            document.getElementById('dayModalBody').innerHTML = list.map(function(ev) {
+                return renderMobileEventCard(ev, false);
+            }).join('');
+        }
+
+        function openDayModal(dateStr) {
+            openDayModalDate = dateStr;
+            const modal = document.getElementById('dayModal');
+            if (!modal) return;
+            renderDayModal();
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            const body = document.getElementById('dayModalBody');
+            if (body) body.scrollTop = 0;
+        }
+
+        function closeDayModal() {
+            openDayModalDate = null;
+            const modal = document.getElementById('dayModal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
         function createCell(dayNum, isOtherMonth, dateStr) {
             const t = TEXTS[currentLang];
             const cell = document.createElement('div');
@@ -1031,7 +1094,7 @@
                     })
                     .sort(compareEventsByStartTime);
 
-                dayEvents.forEach(function(ev) {
+                (dayEvents.length >= DESKTOP_COLLAPSE_AT ? [] : dayEvents).forEach(function(ev) {
                     const title = escapeHtml(ev.title || '');
                     const cleanLineup = stripScheduleMarkers(ev.lineup || '');
                     const lineupEscaped = escapeHtml(cleanLineup);
@@ -1103,6 +1166,14 @@
                             '</div>' +
                         '</div>';
                 });
+
+                if (dayEvents.length >= DESKTOP_COLLAPSE_AT) {
+                    eventsHtml =
+                        '<button type="button" onclick="openDayModal(\'' + escapeHtml(dateStr) + '\')" class="w-full rounded-lg bg-indigo-900/[0.09] hover:bg-indigo-900/[0.16] border border-indigo-800/25 py-3 flex flex-col items-center gap-0.5 transition cursor-pointer">' +
+                            '<span class="text-sm font-bold text-indigo-950">' + t.dayCount(dayEvents.length) + '</span>' +
+                            '<span class="text-[10px] font-semibold text-indigo-800/80">' + t.dayCountHint + '</span>' +
+                        '</button>';
+                }
             }
 
             cell.innerHTML =
@@ -1289,6 +1360,7 @@
             document.getElementById('loginModalTitle').textContent = forStar ? t.loginStarTitle : t.loginViewTitle;
             document.getElementById('loginModalBody').textContent = forStar ? t.loginStarBody : t.loginViewBody;
             document.getElementById('loginModalGo').textContent = t.loginBtn;
+            document.getElementById('loginModalFriend').textContent = t.addFriend;
             document.getElementById('loginModalCancel').textContent = t.notNow;
             const modal = document.getElementById('loginModal');
             modal.classList.remove('hidden');
@@ -1444,7 +1516,7 @@
         }
 
         document.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape') closeLoginPrompt();
+            if (e.key === 'Escape') { closeLoginPrompt(); closeDayModal(); }
         });
 
         function changeMonth(direction) {

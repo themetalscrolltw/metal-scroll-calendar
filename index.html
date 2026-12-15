@@ -80,10 +80,6 @@
             pointer-events: none;
         }
 
-        .event-item {
-            min-height: 132px;
-        }
-
         .event-item:hover .event-popover,
         .event-popover:hover {
             opacity: 1;
@@ -265,7 +261,7 @@
         <main class="scroll-frame rounded-2xl p-4 sm:p-5 md:p-7 overflow-visible mb-4">
             <div class="desktop-calendar-view">
                 <div class="flex items-center justify-between text-xs text-indigo-950/65 mb-4 px-1">
-                    <span id="desktopHintText" class="font-medium tracking-wide">▣ 滑鼠移至演出項目可查看完整資訊與售票連結；點日期格裡的數字可展開當日所有演出</span>
+                    <span id="desktopHintText" class="font-medium tracking-wide">▣ 滑鼠移至演出項目可查看完整資訊與售票連結；一天超過 3 場時，點「還有 N 場」展開全部</span>
                 </div>
 
                 <div id="desktopWeekdayHeaders" class="grid grid-cols-7 gap-2 text-center font-bold text-xs md:text-sm mb-3">
@@ -413,7 +409,7 @@
                 jumpDate: '跳至日期',
                 backToToday: '回今天',
                 searchPlaceholder: '搜尋團名、活動名稱、場地或縣市...',
-                desktopHint: '▣ 日期格裡的數字是當天的演出場數，點一下可展開當日所有演出與售票連結',
+                desktopHint: '▣ 滑鼠移至演出項目可查看完整資訊與售票連結；一天超過 3 場時，點「還有 N 場」展開全部',
                 weekdays: ['日', '一', '二', '三', '四', '五', '六'],
                 monthsShort: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
                 yearSuffix: '年',
@@ -445,7 +441,7 @@
                 loginViewBody: '用 LINE 登入後，就能在這裡看到你收藏過的所有演出。',
                 addFriend: '加入官方帳號好友',
                 dayCount: function(n) { return n + ' 場演出'; },
-                dayCountHint: '點開查看',
+                dayMore: function(n) { return '還有 ' + n + ' 場 ▸'; },
                 dayModalTitle: function(d, n) { return d + ' 演出活動（共 ' + n + ' 場）'; },
                 notNow: '先不用'
             },
@@ -456,7 +452,7 @@
                 jumpDate: 'Jump to',
                 backToToday: 'Today',
                 searchPlaceholder: 'Search band, event, venue, or city...',
-                desktopHint: '▣ The number in each day is the count of shows; click it to see all shows and ticket links',
+                desktopHint: '▣ Hover over an event for details and ticket link; if a day has more than 3 shows, click "+N more" to see all',
                 weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
                 monthsShort: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
                 yearSuffix: '',
@@ -488,7 +484,7 @@
                 loginViewBody: 'Log in with LINE to see every show you have starred.',
                 addFriend: 'Add our official account',
                 dayCount: function(n) { return n + (n === 1 ? ' show' : ' shows'); },
-                dayCountHint: 'Click to view',
+                dayMore: function(n) { return '+' + n + ' more ▸'; },
                 dayModalTitle: function(d, n) { return d + ' Events (' + n + ')'; },
                 notNow: 'Not now'
             }
@@ -1037,8 +1033,8 @@
             );
         }
 
-        // 電腦版：同一天達到這個場次數就改成只顯示圓形數字（1 就是不管幾場都只顯示數字），點開後在視窗裡往下滑看每一場
-        const DESKTOP_COLLAPSE_AT = 1;
+        // 電腦版：每格固定高度，每場演出一行小標籤；超過 DESKTOP_MAX_CHIPS 場時多的收成「還有 N 場」，點開視窗往下滑看全部
+        const DESKTOP_MAX_CHIPS = 3;
         let openDayModalDate = null;
 
         function getDayEvents(dateStr) {
@@ -1083,7 +1079,7 @@
             const t = TEXTS[currentLang];
             const cell = document.createElement('div');
             cell.className =
-                'day-cell min-h-[104px] rounded-xl p-2 flex flex-col justify-between overflow-visible ' +
+                'day-cell h-[132px] rounded-xl p-2 flex flex-col overflow-visible ' +
                 (isOtherMonth ? 'other-month text-slate-400' : 'text-slate-700');
 
             let eventsHtml = '';
@@ -1094,7 +1090,10 @@
                     })
                     .sort(compareEventsByStartTime);
 
-                (dayEvents.length >= DESKTOP_COLLAPSE_AT ? [] : dayEvents).forEach(function(ev) {
+                const popAnchor = (new Date(dateStr + 'T00:00:00').getDay() >= 5) ? 'right-0' : 'left-0';
+                const openAttr = ' onclick="openDayModal(\'' + escapeHtml(dateStr) + '\')"';
+                const shown = dayEvents.length > DESKTOP_MAX_CHIPS ? dayEvents.slice(0, DESKTOP_MAX_CHIPS - 1) : dayEvents;
+                shown.forEach(function(ev) {
                     const title = escapeHtml(ev.title || '');
                     const cleanLineup = stripScheduleMarkers(ev.lineup || '');
                     const lineupEscaped = escapeHtml(cleanLineup);
@@ -1106,27 +1105,6 @@
                     const safeIntroUrl = getSafeHttpUrl(ev.intro_video_url);
                     const dateDisplay = escapeHtml(formatEventDateDisplay(ev));
 
-                    const isSingleBand = bands.length === 1;
-                    const visibleBands = bands.slice(0, MAX_CARD_BANDS);
-                    const hasMoreBands = bands.length > MAX_CARD_BANDS;
-
-                    const bandChipsHtml = visibleBands
-                        .map(function(band) {
-                            return '<span class="inline-block bg-[#f4f1ea] text-indigo-950 border border-indigo-900/20 text-[11px] font-medium px-1.5 py-0.5 rounded break-words">' + escapeHtml(band) + '</span>';
-                        })
-                        .join('');
-
-                    const tagsHtml = bandChipsHtml
-                        ? ('<div class="w-full flex flex-wrap items-center justify-start gap-1">' + bandChipsHtml + '</div>' +
-                            (hasMoreBands
-                                ? '<div class="w-full text-left"><span class="inline-block text-indigo-800 text-[10px] font-bold lowercase px-1 py-0.5 whitespace-nowrap">and more</span></div>'
-                                : ''))
-                        : '<span class="text-[11px] text-slate-600 break-words">' + lineupEscaped + '</span>';
-
-                    const cellIntroBtnHtml = safeIntroUrl
-                        ? '<div class="pt-1"><a href="' + escapeHtml(safeIntroUrl) + '" target="_blank" rel="noopener noreferrer" class="intro-pill-btn inline-block text-[10px] font-semibold px-2 py-0.5 rounded whitespace-nowrap">' + t.introBtn + '</a></div>'
-                        : '';
-
                     const popoverTagsHtml = bands
                         .map(function(band) {
                             return '<span class="inline-block bg-[#f4f1ea] text-indigo-950 border border-indigo-900/20 text-xs font-medium px-2 py-0.5 rounded-md">' + escapeHtml(band) + '</span>';
@@ -1134,20 +1112,16 @@
                         .join('');
 
                     eventsHtml +=
-                        '<div class="event-item relative overflow-visible bg-indigo-900/[0.07] border border-indigo-800/20 rounded-lg p-2 mb-2 hover:z-30 transition flex flex-col justify-between">' +
-                            '<div>' +
-                                '<div class="flex items-start justify-between gap-1">' +
-                                    '<a href="' + sourceUrl + '" target="_blank" rel="noopener noreferrer" class="block min-w-0 text-xs font-bold text-indigo-950 hover:text-indigo-700 hover:underline leading-snug break-words">' +
-                                        '&#9672; ' + title +
-                                    '</a>' +
-                                    starButtonHtml(ev, false) +
-                                '</div>' +
-                                (county ? '<div class="text-[10px] font-semibold text-indigo-800/85 mt-0.5">' + county + '</div>' : '') +
-                            '</div>' +
-                            '<div class="flex-1 flex flex-col ' + (isSingleBand ? 'justify-center' : 'justify-end') + ' items-start gap-1 pt-1">' + tagsHtml + cellIntroBtnHtml + '</div>' +
-                            '<div class="event-popover opacity-0 invisible translate-y-1 pointer-events-none transition-all duration-150 absolute left-0 top-full pt-2 w-72 sm:w-80 z-50 text-left">' +
+                        '<div class="event-item relative overflow-visible hover:z-30">' +
+                            '<a href="' + sourceUrl + '" target="_blank" rel="noopener noreferrer" class="block w-full truncate rounded-md bg-indigo-900/[0.09] hover:bg-indigo-900/[0.18] border border-indigo-800/20 px-1.5 py-1 text-[11px] font-semibold text-indigo-950 leading-tight transition">' +
+                                '&#9672; ' + title +
+                            '</a>' +
+                            '<div class="event-popover opacity-0 invisible translate-y-1 pointer-events-none transition-all duration-150 absolute ' + popAnchor + ' top-full pt-2 w-72 sm:w-80 z-50 text-left">' +
                                 '<div class="bg-white/95 backdrop-blur-md border border-indigo-900/20 rounded-xl shadow-2xl p-4">' +
-                                    '<div class="text-xs font-semibold text-indigo-800 mb-1">' + (county ? county + ' · ' : '') + venueName + '</div>' +
+                                    '<div class="flex items-start justify-between gap-2 mb-1">' +
+                                        '<div class="text-xs font-semibold text-indigo-800">' + (county ? county + ' · ' : '') + venueName + '</div>' +
+                                        starButtonHtml(ev, false) +
+                                    '</div>' +
                                     '<div class="text-sm font-bold text-slate-900 leading-snug mb-2 break-words">' + title + '</div>' +
                                     '<div class="text-xs text-slate-500 mb-2.5">' + t.dateLabel + dateDisplay + '</div>' +
                                     '<div class="mb-3">' +
@@ -1166,12 +1140,11 @@
                             '</div>' +
                         '</div>';
                 });
-
-                if (dayEvents.length >= DESKTOP_COLLAPSE_AT) {
-                    eventsHtml =
-                        '<div class="flex justify-center py-1">' +
-                            '<button type="button" onclick="openDayModal(\'' + escapeHtml(dateStr) + '\')" title="' + escapeHtml(t.dayCount(dayEvents.length)) + '" aria-label="' + escapeHtml(t.dayCount(dayEvents.length)) + '" class="w-10 h-10 rounded-full bg-indigo-900 hover:bg-indigo-700 text-white text-base font-bold shadow-sm transition cursor-pointer">' + dayEvents.length + '</button>' +
-                        '</div>';
+                if (dayEvents.length > DESKTOP_MAX_CHIPS) {
+                    eventsHtml +=
+                        '<button type="button"' + openAttr + ' class="block w-full text-center rounded-md bg-indigo-900 hover:bg-indigo-700 text-white px-1.5 py-1 text-[11px] font-bold leading-tight transition cursor-pointer">' +
+                            t.dayMore(dayEvents.length - (DESKTOP_MAX_CHIPS - 1)) +
+                        '</button>';
                 }
             }
 

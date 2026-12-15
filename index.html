@@ -265,7 +265,7 @@
         <main class="scroll-frame rounded-2xl p-4 sm:p-5 md:p-7 overflow-visible mb-4">
             <div class="desktop-calendar-view">
                 <div class="flex items-center justify-between text-xs text-indigo-950/65 mb-4 px-1">
-                    <span id="desktopHintText" class="font-medium tracking-wide">▣ 滑鼠移至演出項目可查看完整資訊與售票連結；同一天場次較多時，點數字展開當日清單</span>
+                    <span id="desktopHintText" class="font-medium tracking-wide">▣ 滑鼠移至演出項目可查看完整資訊與售票連結；點日期格裡的數字可展開當日所有演出</span>
                 </div>
 
                 <div id="desktopWeekdayHeaders" class="grid grid-cols-7 gap-2 text-center font-bold text-xs md:text-sm mb-3">
@@ -413,7 +413,7 @@
                 jumpDate: '跳至日期',
                 backToToday: '回今天',
                 searchPlaceholder: '搜尋團名、活動名稱、場地或縣市...',
-                desktopHint: '▣ 滑鼠移至演出項目可查看完整資訊與售票連結；同一天場次較多時，點數字展開當日清單',
+                desktopHint: '▣ 日期格裡的數字是當天的演出場數，點一下可展開當日所有演出與售票連結',
                 weekdays: ['日', '一', '二', '三', '四', '五', '六'],
                 monthsShort: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
                 yearSuffix: '年',
@@ -456,7 +456,7 @@
                 jumpDate: 'Jump to',
                 backToToday: 'Today',
                 searchPlaceholder: 'Search band, event, venue, or city...',
-                desktopHint: '▣ Hover over an event to view details and ticket link; days with many shows can be opened by clicking the count',
+                desktopHint: '▣ The number in each day is the count of shows; click it to see all shows and ticket links',
                 weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
                 monthsShort: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
                 yearSuffix: '',
@@ -1037,8 +1037,8 @@
             );
         }
 
-        // 電腦版：同一天達到這個場次數就改成只顯示數字，點開後在視窗裡往下滑看每一場
-        const DESKTOP_COLLAPSE_AT = 2;
+        // 電腦版：同一天達到這個場次數就改成只顯示圓形數字（1 就是不管幾場都只顯示數字），點開後在視窗裡往下滑看每一場
+        const DESKTOP_COLLAPSE_AT = 1;
         let openDayModalDate = null;
 
         function getDayEvents(dateStr) {
@@ -1083,7 +1083,7 @@
             const t = TEXTS[currentLang];
             const cell = document.createElement('div');
             cell.className =
-                'day-cell min-h-[144px] rounded-xl p-2 flex flex-col justify-between overflow-visible ' +
+                'day-cell min-h-[104px] rounded-xl p-2 flex flex-col justify-between overflow-visible ' +
                 (isOtherMonth ? 'other-month text-slate-400' : 'text-slate-700');
 
             let eventsHtml = '';
@@ -1169,10 +1169,9 @@
 
                 if (dayEvents.length >= DESKTOP_COLLAPSE_AT) {
                     eventsHtml =
-                        '<button type="button" onclick="openDayModal(\'' + escapeHtml(dateStr) + '\')" class="w-full rounded-lg bg-indigo-900/[0.09] hover:bg-indigo-900/[0.16] border border-indigo-800/25 py-3 flex flex-col items-center gap-0.5 transition cursor-pointer">' +
-                            '<span class="text-sm font-bold text-indigo-950">' + t.dayCount(dayEvents.length) + '</span>' +
-                            '<span class="text-[10px] font-semibold text-indigo-800/80">' + t.dayCountHint + '</span>' +
-                        '</button>';
+                        '<div class="flex justify-center py-1">' +
+                            '<button type="button" onclick="openDayModal(\'' + escapeHtml(dateStr) + '\')" title="' + escapeHtml(t.dayCount(dayEvents.length)) + '" aria-label="' + escapeHtml(t.dayCount(dayEvents.length)) + '" class="w-10 h-10 rounded-full bg-indigo-900 hover:bg-indigo-700 text-white text-base font-bold shadow-sm transition cursor-pointer">' + dayEvents.length + '</button>' +
+                        '</div>';
                 }
             }
 

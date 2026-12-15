@@ -694,7 +694,7 @@ async function main() {
         .filter((r) => {
             const t = new Date(r.seen_at).getTime();
             const d = String(r.decision);
-            if (d.startsWith('skipped') && t < retrySkipped) return false;
+            if (d.startsWith('skipped') && (recheckAll || t < retrySkipped)) return false;
             if (d === 'not_metal' && (recheckAll || t < retryNotMetal)) return false;
             return true;
         })
@@ -805,6 +805,17 @@ async function main() {
                             if (at >= 0) { near = [...raw.slice(Math.max(0, at - 900), at + 300).matchAll(/href\s*=\s*["']([^"']+)["']/gi)].map((m) => m[1]).slice(-3); break; }
                         }
                         console.log(`  [${src.name}] 列表畫面上看到名單樂團「${name}」｜附近連結：${near.join(' , ') || '（找不到）'}`);
+                        for (const nl of near) {
+                            try {
+                                const cu = canonicalSafe(new URL(nl, res.finalUrl || listUrl).href.split('?')[0]);
+                                if (!src.linkPattern.test(cu)) continue;
+                                const sr = seenRows.find((r) => canonicalSafe(r.url) === cu);
+                                const status = knownSources.has(cu) ? '已經在你的活動資料庫裡（所以不會再抓）'
+                                    : sr ? `之前看過：判定「${sr.decision}」，${String(sr.seen_at).slice(0, 16)}`
+                                    : '新連結（這次會讀）';
+                                console.log(`      ↳ ${cu} → ${status}`);
+                            } catch { /* 略過 */ }
+                        }
                     }
                     console.log(`  [${src.name}] 列表畫面共 ${(raw.match(/<a\s/gi) || []).length} 個連結標籤、收進 ${found.size} 個活動`);
                 } catch (e) { console.warn('  列表診斷失敗：' + e.message); }
@@ -863,6 +874,18 @@ async function main() {
                     console.log(`  ♪ ${page.title.slice(0, 40)}｜${reason}`);
                     cands = mk({ metalOverride: { hit: true, reason } });
                     preliminary = cands[0];
+                }
+            }
+            if (!cands && !probe.some((c) => c.decision === 'ok' || c.decision === 'multi')) {
+                // 其他條件不齊（缺日期／縣市／場地）：如果名單裡的樂團有出現，不要悄悄丟掉，列給你人工確認
+                const mine2 = scanKnownBands([page.title, page.description, series[0] && series[0].name, series[0] && series[0].description], page.lines, pageLineup, manualIdx);
+                if (mine2.length) {
+                    st.skipped++;
+                    const why = probe.map((c) => c.decision).join('/');
+                    skippedList.push(`名單樂團出現但資料不齊（${why}）：${page.title.slice(0, 40)}｜依你的金屬樂團名單：${mine2.join('、')} ${url}`);
+                    console.log(`  ⚠ ${page.title.slice(0, 40)}｜名單樂團「${mine2.join('、')}」出現，但資料不齊（${why}），請人工確認 ${url}`);
+                    await markSeen(url, src.id, 'skipped_' + (probe[0] && probe[0].decision || 'incomplete').replace(/^skipped_?/, ''), page.title);
+                    continue;
                 }
             }
             if (!cands && probe.some((c) => c.decision === 'ok' || c.decision === 'multi')) {

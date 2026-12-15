@@ -323,11 +323,9 @@
     <div id="loginModal" class="hidden fixed inset-0 z-[60] bg-slate-900/55 backdrop-blur-sm items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle" onclick="if (event.target === this) closeLoginPrompt()">
         <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-indigo-900/20">
             <h3 id="loginModalTitle" class="text-base font-bold text-indigo-950 mb-2"></h3>
-            <p id="loginModalBody" class="text-sm text-slate-700 leading-relaxed mb-2"></p>
-            <p id="loginModalFriend" class="text-xs text-slate-600 leading-relaxed mb-4"></p>
+            <p id="loginModalBody" class="text-sm text-slate-700 leading-relaxed mb-4"></p>
             <div class="flex flex-col gap-2">
                 <button type="button" id="loginModalGo" onclick="loginWithLine()" class="w-full py-2.5 rounded-xl text-sm font-bold text-white cursor-pointer" style="background:#047a35"></button>
-                <a id="loginModalAdd" href="https://line.me/R/ti/p/%40328zhpyy" target="_blank" rel="noopener noreferrer" class="w-full text-center py-2.5 rounded-xl text-sm font-semibold bg-indigo-900/10 hover:bg-indigo-900/20 text-indigo-950"></a>
                 <button type="button" id="loginModalCancel" onclick="closeLoginPrompt()" class="w-full py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"></button>
             </div>
         </div>
@@ -423,7 +421,7 @@
                 starListTitle: '★ 我的星號活動',
                 starListEmpty: '還沒有星號活動。點活動卡片右上角的 ☆，就會收藏到這裡。',
                 starPast: '已結束',
-                starFirstHint: '已收藏！開演前 3 天會用 LINE 提醒你（需已加入官方帳號好友）。',
+                starFirstHint: '已收藏！點上方「★ 我的星號活動」就能看到你收藏的所有演出。',
                 addFriendLink: '加入好友',
                 starFail: '操作失敗：',
                 loginFail: '登入失敗：',
@@ -431,7 +429,7 @@
                 logoutBtn: '登出',
                 lineUserPrefix: 'LINE：',
                 loginStarTitle: '登入後才能收藏星號',
-                loginStarBody: '用 LINE 登入後，就能收藏想去的演出，並在開演前 3 天收到 LINE 提醒。',
+                loginStarBody: '用 LINE 登入後，就能收藏想去的演出，之後隨時在「★ 我的星號活動」查看。',
                 loginViewTitle: '登入後查看你的星號活動',
                 loginViewBody: '用 LINE 登入後，就能在這裡看到你收藏過的所有演出。',
                 loginFriend: '登入時請一併加入官方帳號好友，否則收不到提醒。',
@@ -465,7 +463,7 @@
                 starListTitle: '★ My starred shows',
                 starListEmpty: 'No starred shows yet. Tap the ☆ on an event card to save it here.',
                 starPast: 'Ended',
-                starFirstHint: 'Starred! We will remind you on LINE 3 days before the show (you need to add our official account as a friend).',
+                starFirstHint: 'Starred! Open "★ My starred shows" above to see every show you have saved.',
                 addFriendLink: 'Add friend',
                 starFail: 'Failed: ',
                 loginFail: 'Login failed: ',
@@ -473,7 +471,7 @@
                 logoutBtn: 'Log out',
                 lineUserPrefix: 'LINE: ',
                 loginStarTitle: 'Log in to star shows',
-                loginStarBody: 'Log in with LINE to save the shows you want to see and get a LINE reminder 3 days before.',
+                loginStarBody: 'Log in with LINE to save the shows you want to see, and find them any time under "★ My starred shows".',
                 loginViewTitle: 'Log in to see your starred shows',
                 loginViewBody: 'Log in with LINE to see every show you have starred.',
                 loginFriend: 'Please add our official account as a friend when logging in, or reminders cannot reach you.',
@@ -702,7 +700,9 @@
                 if (error) throw error;
                 eventsData = data || [];
             } catch (err) {
-                console.error('載入活動失敗:', err);
+                // 把錯誤原因寫清楚（Supabase 的錯誤是物件，直接印會變成 [object Object]）
+                const why = err && typeof err === 'object' ? [err.message, err.code, err.details, err.hint].filter(Boolean).join(' | ') || JSON.stringify(err) : String(err);
+                console.error('載入活動失敗：' + why, err);
                 eventsData = [];
             }
         }
@@ -1295,9 +1295,7 @@
             } catch (e) {}
             document.getElementById('loginModalTitle').textContent = forStar ? t.loginStarTitle : t.loginViewTitle;
             document.getElementById('loginModalBody').textContent = forStar ? t.loginStarBody : t.loginViewBody;
-            document.getElementById('loginModalFriend').textContent = t.loginFriend;
             document.getElementById('loginModalGo').textContent = t.loginBtn;
-            document.getElementById('loginModalAdd').textContent = t.addFriendBtn;
             document.getElementById('loginModalCancel').textContent = t.notNow;
             const modal = document.getElementById('loginModal');
             modal.classList.remove('hidden');
@@ -1399,7 +1397,7 @@
                 sessionStorage.setItem(STAR_HINT_KEY, '1');
             } catch (e) {}
             const t = TEXTS[currentLang];
-            showToast(t.starFirstHint, t.addFriendLink, LINE_OA_ADD_URL);
+            showToast(t.starFirstHint);
         }
 
         async function applyPendingStar() {

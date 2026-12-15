@@ -783,7 +783,15 @@ async function main() {
             st.lists++;
             if (res.clicks) console.log(`  [${src.name}] 列表按了 ${res.clicks} 次「載入更多」`);
             const before = found.size;
-            for (const l of parseHtml(res.text, res.finalUrl || listUrl).links) if (src.linkPattern.test(l)) found.add(l);
+            const unmatched = new Set();
+            for (const l of parseHtml(res.text, res.finalUrl || listUrl).links) {
+                // 活動連結後面如果帶了其他參數（例如 ?from=xxx），去掉參數再比對，避免漏掉
+                const bare = l.split('?')[0];
+                if (src.linkPattern.test(l)) found.add(l);
+                else if (src.linkPattern.test(bare)) found.add(bare);
+                else if (/\/activity\//i.test(bare) && l.startsWith(src.home || 'https://')) unmatched.add(l);
+            }
+            if (unmatched.size) console.log(`  [${src.name}] 列表上有 ${unmatched.size} 個「看起來像活動但格式不符」的連結，例如：${[...unmatched].slice(0, 5).join(' ； ')}`);
             if (src.paginate !== 0 && found.size > before) {
                 for (const nx of nextPageLinks(res.text, res.finalUrl || listUrl)) {
                     if (extraPages >= (src.paginate ?? 4) || listSeen.has(nx)) continue;

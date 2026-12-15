@@ -33,6 +33,7 @@ export async function openBrowser(userAgent) {
                     const btnRe = /載入更多|加載更多|顯示更多|更多活動|load\s*more|show\s*more/i;
                     const countLinks = () => page.evaluate(() => document.querySelectorAll('a[href]').length).catch(() => 0);
                     let last = await countLinks();
+                    let idle = 0;
                     for (let i = 0; i < loadMore; i++) {
                         const btn = page.locator('button, a, [role=button], div, span').filter({ hasText: btnRe }).last();
                         const target = (await page.locator('button, a, [role=button]').filter({ hasText: btnRe }).count())
@@ -46,7 +47,7 @@ export async function openBrowser(userAgent) {
                         await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
                         await sleep(1500);
                         const now = await countLinks();
-                        if (now <= last) break; // 按了也沒有新內容就停
+                        if (now <= last) { if (++idle >= 2) break; } else idle = 0; // 連續兩次按了都沒有新內容才停
                         last = now;
                     }
                 }

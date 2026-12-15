@@ -4,6 +4,7 @@
 //   3. 再查 MusicBrainz（公開的音樂資料庫，官方 API、每秒最多 1 次）
 //   4.（選用）Gemini 當最後一道判斷
 // 查不到的樂團一律「不算金屬」並記在日誌裡，寧可漏掉也不亂收；最後所有結果仍只進待審核。
+import { readFileSync } from 'node:fs';
 import { env, DRY_RUN, sbRequest, sbSelectAll, qs, sleep } from './lib.mjs';
 
 const MB_UA = 'MetalScrollBot/1.0 ( https://themetalscrolltw.github.io/metal-scroll-calendar/ )';
@@ -365,4 +366,78 @@ export async function mbSelfTest(ctx) {
         if (ctx && (err.status === 503 || err.status === 429 || err.status === 403)) ctx.mbDown = true; // 對方不接受這台機器：這次不查，也不硬試
         return '連線失敗：' + String(err.message || err).slice(0, 80) + (ctx && ctx.mbDown ? '（本次改用其他來源）' : '');
     }
+}
+
+// ---------- 你自己維護的金屬樂團名單（data/metal_bands.txt）----------
+// 一行一個團，別名用「｜」隔開。這份名單最準，所以優先於任何外部查詢。
+export function loadManualBands(path) {
+    let text = '';
+    try {
+        text = readFileSync(path || new URL('../data/metal_bands.txt', import.meta.url), 'utf8');
+    } catch {
+        return [];
+    }
+    return text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
+        .map((l) => l.split(/[｜|]/).map((s) => s.trim()).filter(Boolean))
+        .filter((a) => a.length)
+        .map((raw) => {
+            // 別名前面加「!」＝這個寫法太像一般詞，只在「單獨成為一個項目」（例如陣容欄的一行）時才算
+            const exactOnly = new Set(raw.filter((s) => s.startsWith('!')).map((s) => s.slice(1).trim()));
+            const aliases = raw.map((s) => s.replace(/^!\s*/, ''));
+            return { name: aliases[0], aliases, exactOnly };
+        });
+}
+
+const CJK = /[\u3400-\u9fff]/;
+const toHay = (s) => String(s || '').normalize('NFKC').toLowerCase().replace(/臺/g, '台');
+
+// 建立比對索引。太短、太像一般詞的名字（例如 Ashen、冷、說書人）只在「單獨成為一個項目」時才算，
+// 不在整段文字裡搜尋，避免誤判；名字夠長或夠獨特的才會在標題／簡介中搜尋。
+export function buildScanIndex(manual) {
+    const exact = new Map(); // norm → 顯示名稱
+    const scan = []; // { re 或 sub, name }
+    for (const band of manual) {
+        for (const alias of band.aliases) {
+            const norm = normBand(alias);
+            if (!norm) continue;
+            exact.set(norm, band.name);
+            if (band.exactOnly && band.exactOnly.has(alias)) continue;
+            const hay = toHay(alias).trim();
+            const cjkLen = (hay.match(/[\u3400-\u9fff]/g) || []).length;
+            const hasCjk = cjkLen > 0;
+            const latin = hay.replace(/[\u3400-\u9fff]/g, ' ').trim();
+            const words = latin ? latin.split(/\s+/).length : 0;
+            let scanOk;
+            if (hasCjk && !latin) scanOk = cjkLen >= 4;
+            else if (hasCjk && latin) scanOk = true; // 中英混合（例如 薄暮EVENFALL）很獨特
+            else scanOk = words >= 2 || norm.length >= 7;
+            if (!scanOk) continue;
+            const esc = hay.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+                .replace(/(?:\\?[\s\-_·])+/g, '[\\s\\-_.·]*')
+                .replace(/([\u3400-\u9fff])([a-z0-9])/g, '$1\\s*$2').replace(/([a-z0-9])([\u3400-\u9fff])/g, '$1\\s*$2');
+            scan.push({ name: band.name, re: new RegExp((/^[a-z0-9]/.test(hay) ? '(?<![a-z0-9])' : '') + esc + (/[a-z0-9]$/.test(hay) ? '(?![a-z0-9])' : ''), 'i') });
+        }
+    }
+    return { exact, scan };
+}
+
+// 在「標題、簡介、陣容區塊、頁面最前面一小段」找已知金屬樂團。
+// 頁面後半段常有「推薦活動」之類的清單，會混進別的團，所以遇到那種標題就停止。
+export function scanKnownBands(texts, lines, lineup, index) {
+    const found = new Set();
+    if (!index) return [];
+    const stop = /(推薦|相關活動|其他活動|更多活動|熱門|你可能|您可能|Related|Recommended|You may)/i;
+    const head = [];
+    for (const l of (lines || []).slice(0, 120)) { if (stop.test(l) && l.length < 20) break; head.push(l); }
+    const pieces = [...texts, ...head, ...(lineup || [])].filter(Boolean);
+    for (const piece of pieces) {
+        // 只切「清單分隔符」，不切空白：整個項目要和名單完全相同才算，一般句子裡的單字不會誤判
+        for (const tok of String(piece).split(/\s+[xX×]\s+|[、,，/／×·|｜()（）\[\]【】《》«»:：;；&＆+＋]+/)) {
+            const hit = index.exact.get(normBand(tok));
+            if (hit && normBand(tok).length >= 2) found.add(hit);
+        }
+    }
+    const hay = toHay(pieces.join('\n'));
+    for (const s of index.scan) if (s.re.test(hay)) found.add(s.name);
+    return [...found];
 }

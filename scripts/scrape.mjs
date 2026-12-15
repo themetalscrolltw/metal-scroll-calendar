@@ -11,7 +11,7 @@ import {
     normalizeTitle, normalizeCounty, findCounty, COUNTIES, linePush, sleep,
 } from './lib.mjs';
 import { openBrowser } from './render.mjs';
-import { extractLineup, bandFromTitle, loadKnownMetalBands, loadBandCache, classifyBands, makeBandContext, mbSelfTest, geminiGenerate } from './bands.mjs';
+import { extractLineup, bandFromTitle, loadKnownMetalBands, loadBandCache, classifyBands, makeBandContext, mbSelfTest, geminiGenerate, loadManualBands, buildScanIndex, scanKnownBands } from './bands.mjs';
 
 const ADMIN_URL = 'https://themetalscrolltw.github.io/metal-scroll-calendar/admin.html';
 const USER_AGENT = 'MetalScrollBot/1.0 (+https://themetalscrolltw.github.io/metal-scroll-calendar/)';
@@ -42,7 +42,7 @@ export const DEFAULT_SOURCES = [
         id: 'fansigo', name: 'FANSI GO', home: 'https://go.fansi.me', enabled: true, render: true,
         listUrls: () => ['https://go.fansi.me/allevents'],
         linkPattern: /^https:\/\/go\.fansi\.me\/events\/\d+$/i,
-        maxNew: 25,
+        maxNew: 60,
     },
 ];
 
@@ -142,6 +142,27 @@ export function parseHtml(html, pageUrl) {
         events,
         links: [...new Set(links)],
     };
+}
+
+// 列表頁的「下一頁」連結：rel=next、文字是「下一頁／Next／›／»」，或網址帶 page=數字
+export function nextPageLinks(html, baseUrl) {
+    const out = new Set();
+    const base = new URL(baseUrl);
+    for (const m of String(html).matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)) {
+        const href = (m[1].match(/href\s*=\s*["']([^"'#]+)["']/i) || [])[1];
+        if (!href || /^(javascript|mailto|tel):/i.test(href)) continue;
+        const text = m[2].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+        const isNext = /rel\s*=\s*["']?next/i.test(m[1]) || /^(下一頁|下頁|下一页|next|next page|›|»|>|＞)$/i.test(text);
+        const isPage = /[?&](page|p|pageno|pagenum)=\d+|\/page\/\d+/i.test(href);
+        if (!isNext && !isPage) continue;
+        try {
+            const u = new URL(decodeEntities(href), base);
+            if (u.host !== base.host) continue;
+            out.add(canonicalUrl(u.toString()));
+        } catch { /* 略過壞網址 */ }
+    }
+    out.delete(canonicalUrl(base.toString()));
+    return [...out];
 }
 
 export function canonicalUrl(href) {
@@ -652,7 +673,7 @@ async function main() {
     requireEnv(['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']);
     const today = taipeiToday();
     const delayMs = Number(env('SCRAPE_DELAY_MS', '1200'));
-    const maxDetail = Number(env('MAX_DETAIL_PAGES', '60'));
+    const maxDetail = Number(env('MAX_DETAIL_PAGES', '100'));
     const aiBudget = { left: Number(env('GEMINI_MAX_CALLS', '40')) };
     const sources = loadSources();
     console.log(`開始爬蟲｜台灣日期 ${today}｜${DRY_RUN ? '試跑模式（不寫入、不發 LINE）' : '正式模式'}｜Gemini ${env('GEMINI_API_KEY') ? '已啟用' : '未啟用（用一般規則）'}`);
@@ -718,6 +739,9 @@ async function main() {
         }
         return bandCtx;
     };
+    const manualBands = loadManualBands();
+    const manualIdx = buildScanIndex(manualBands);
+    console.log(`  已載入你的金屬樂團名單：${manualBands.length} 組`);
     const bandUnknown = []; // 查不到曲風的樂團（給你參考：可能是金屬但我們不確定）
 
     const stats = {};
@@ -727,14 +751,27 @@ async function main() {
         if (!src.enabled) continue;
         const found = new Set();
         let consecutiveFail = 0;
-        for (const listUrl of src.listUrls(today)) {
+        // 列表頁可能有好幾頁：跟著「下一頁」最多再讀 src.paginate 頁（預設 4），避免只看到第一頁
+        const listQueue = [...src.listUrls(today)];
+        const listSeen = new Set(listQueue);
+        let extraPages = 0;
+        for (let li = 0; li < listQueue.length; li++) {
+            const listUrl = listQueue[li];
             if (consecutiveFail >= 3) break;
             const res = await fetchPage(src, listUrl, { scrolls: 3 });
             if (!res.ok) { st.listFail++; consecutiveFail++; console.warn(`  [${src.name}] 列表讀取失敗 ${res.status}：${listUrl}`); continue; }
             consecutiveFail = 0;
             st.lists++;
+            const before = found.size;
             for (const l of parseHtml(res.text, res.finalUrl || listUrl).links) if (src.linkPattern.test(l)) found.add(l);
+            if (src.paginate !== 0 && found.size > before) {
+                for (const nx of nextPageLinks(res.text, res.finalUrl || listUrl)) {
+                    if (extraPages >= (src.paginate ?? 4) || listSeen.has(nx)) continue;
+                    listSeen.add(nx); listQueue.push(nx); extraPages++;
+                }
+            }
         }
+        if (extraPages) console.log(`  [${src.name}] 列表跟著翻了 ${extraPages} 頁`);
         st.links = found.size;
         const fresh = [...found].filter((u) => !knownSources.has(u) && !seen.has(u));
         st.fresh = fresh.length;
@@ -773,6 +810,16 @@ async function main() {
             // 標題沒有金屬字樣：先確認這場「其他條件都符合」（有日期、有縣市、有場地），才花力氣查樂團
             const probe = mk({ metalOverride: { hit: true, reason: '' } });
             if (probe.some((c) => c.decision === 'ok' || c.decision === 'multi')) {
+                // 先比對你自己的名單（最準、不用連外部服務）
+                const mine = scanKnownBands([page.title, page.description, series[0] && series[0].name, series[0] && series[0].description], page.lines, pageLineup, manualIdx);
+                if (mine.length) {
+                    const reason = '依你的金屬樂團名單：' + mine.join('、');
+                    console.log(`  ♪ ${page.title.slice(0, 40)}｜${reason}`);
+                    cands = mk({ metalOverride: { hit: true, reason } });
+                    preliminary = cands[0];
+                }
+            }
+            if (!cands && probe.some((c) => c.decision === 'ok' || c.decision === 'multi')) {
                 const names = pageLineup.length ? pageLineup : bandFromTitle((series[0] && series[0].name) || page.title.replace(SITE_SUFFIX, ''));
                 if (names.length) {
                     const ctx = await getBandCtx();
@@ -783,7 +830,7 @@ async function main() {
                         cands = mk({ metalOverride: { hit: true, reason } });
                         preliminary = cands[0];
                     } else if (v.unknown.length) {
-                        bandUnknown.push(`${(page.title || '').slice(0, 40)}｜查不到曲風：${v.unknown.slice(0, 6).join('、')} ${url}`);
+                        bandUnknown.push(`${(page.title || '').slice(0, 40)}｜這次沒能判斷：${v.unknown.slice(0, 6).join('、')} ${url}`);
                     }
                 }
             }
@@ -852,7 +899,7 @@ async function main() {
     const summary = lines.join('\n');
     const bandInfo = bandCtx ? `MusicBrainz：${bandCtx.selfTest}；本次查詢 ${bandCtx.stats.found + bandCtx.stats.none + bandCtx.stats.err} 次（找到 ${bandCtx.stats.found}、查無 ${bandCtx.stats.none}、失敗 ${bandCtx.stats.err}）${env('LASTFM_API_KEY') ? `；Last.fm 找到 ${bandCtx.stats.lfFound || 0}、查無 ${bandCtx.stats.lfNone || 0}、失敗 ${bandCtx.stats.lfErr || 0}` : '；未設定 Last.fm'}${env('GEMINI_API_KEY') ? `；Gemini＋Google 搜尋 回答 ${bandCtx.stats.gm || 0}、失敗 ${bandCtx.stats.gmErr || 0}` : '；未設定 Gemini'}${env('DISCOGS_TOKEN') ? `；Discogs 找到 ${bandCtx.stats.dcFound || 0}、查無 ${bandCtx.stats.dcNone || 0}、失敗 ${bandCtx.stats.dcErr || 0}` : '；未設定 Discogs'}${bandCtx.mbDown ? '；MusicBrainz 本次已停用' : ''}` : '';
     if (bandInfo) console.log('\n' + bandInfo);
-    if (bandUnknown.length) console.log('\n查不到曲風的樂團（沒有收進來；若你知道是金屬，可手動投稿）：\n' + bandUnknown.slice(0, 30).join('\n'));
+    if (bandUnknown.length) console.log('\n這次沒能判斷曲風的樂團（沒有收進來；若你知道是金屬，把名字加到 data/metal_bands.txt 就會被認得）：\n' + bandUnknown.slice(0, 30).join('\n'));
     console.log('\n' + summary);
     if (skippedList.length) console.log('\n被略過的場次（缺資料、或同一頁有多場巡迴，請必要時手動投稿）：\n' + skippedList.slice(0, 30).join('\n'));
     if (env('GITHUB_STEP_SUMMARY')) {
@@ -860,7 +907,7 @@ async function main() {
             `## 爬蟲結果（${today}）${DRY_RUN ? '・試跑' : ''}\n\n${summary}\n\n新增 ${inserted.length} 筆待審核。\n` +
             (bandInfo ? `\n${bandInfo}\n` : '') +
             (inserted.some((c) => c.reason) ? `\n依樂團判斷收進來的：\n${inserted.filter((c) => c.reason).map((c) => '- ' + c.title + '｜' + c.reason).join('\n')}\n` : '') +
-            (bandUnknown.length ? `\n<details><summary>查不到曲風的樂團 ${bandUnknown.length} 場（沒有收進來）</summary>\n\n\`\`\`\n${bandUnknown.join('\n')}\n\`\`\`\n</details>\n` : '') +
+            (bandUnknown.length ? `\n<details><summary>這次沒能判斷曲風的場次 ${bandUnknown.length} 場（沒有收進來；知道是金屬就加進 data/metal_bands.txt）</summary>\n\n\`\`\`\n${bandUnknown.join('\n')}\n\`\`\`\n</details>\n` : '') +
             (skippedList.length ? `\n<details><summary>略過 ${skippedList.length} 筆</summary>\n\n\`\`\`\n${skippedList.join('\n')}\n\`\`\`\n</details>\n` : ''));
     }
 

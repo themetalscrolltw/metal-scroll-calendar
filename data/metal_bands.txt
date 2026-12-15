@@ -1,0 +1,71 @@
+# 金屬樂團名單（爬蟲會用它判斷一場演出是不是金屬）
+# 怎麼新增：在最下面加一行，一個樂團一行。同一個團的不同寫法（中文名、英文名、縮寫）用「｜」隔開。
+# 例：閃靈 ChthoniC｜閃靈｜ChthoniC
+# 以「#」開頭的行是註解，爬蟲會忽略。存檔（Commit）之後，下一次爬蟲就會用到。
+# 別名前面加「!」＝這個寫法太像一般的字（例如 Ashen），只有在陣容欄單獨出現一行時才算，不會在一般句子裡誤判。
+Rework 雷沃克｜雷沃克｜Rework
+乙水 YEE WATER｜乙水｜YEE WATER
+OBSESS
+ANTi FALL
+薄暮 EVENFALL｜薄暮｜EVENFALL
+FUTURE AFTER A SECOND｜FAAS｜瞬轉未來
+恕樂團 Solemn｜恕樂團｜!Solemn
+獄無聲 Silent Hell｜獄無聲｜Silent Hell
+蘭花刀 Orchid Sword｜蘭花刀｜Orchid Sword
+麥琪麥琪 MakeMake｜麥琪麥琪｜MakeMake
+貪婪黑洞 Greedy Black Hole｜貪婪黑洞｜Greedy Black Hole
+彼岸曙光
+賽德費 Sideffect｜賽德費｜Sideffect
+漂浮者
+男性陰部逆向開發 Emasculated Vituperation｜男性陰部逆向開發｜Emasculated Vituperation
+肉棒派對 Phallic Congregation｜肉棒派對｜Phallic Congregation
+Fatuous Rump 笨屁肥臀｜笨屁肥臀｜Fatuous Rump
+Die-Pression 戴佩萱｜戴佩萱｜Die-Pression
+Beyond Cure｜病入膏肓
+破繭而出 EMERGING FROM THE COCOON｜破繭而出｜EMERGING FROM THE COCOON
+暴行終止 Endtrocity｜暴行終止｜Endtrocity
+暴噬者 Dark Charybdis｜暴噬者｜Dark Charybdis
+LYRA
+UN AVEC DEUX｜UAD
+AOHEN
+前寒武紀 Précambrien｜前寒武紀｜Précambrien
+異族亡魂 Alien Avenge｜異族亡魂｜Alien Avenge
+說書人 Storyteller｜說書人｜!Storyteller
+黑王船 Black Deities Cruiser｜黑王船｜Black Deities Cruiser
+Star Eater
+Nocturnal Nihil 厄夜咒章｜厄夜咒章｜Nocturnal Nihil
+Nepenthe Dusk 虛無光露｜虛無光露｜Nepenthe Dusk
+Inferno Gate 地獄門｜地獄門｜Inferno Gate
+白華 Efflore｜白華｜Efflore
+黑冥煞 Inferno Requiem｜黑冥煞｜Inferno Requiem
+冷 Laang｜冷｜!Laang
+幻日 Anthelion｜幻日｜!Anthelion
+烏列爾的獻祭 Sacrificial Of Uriel｜烏列爾的獻祭｜Sacrificial Of Uriel
+Obsequial Joy
+InFission
+Black Clouds
+Trinitas 崔里特斯｜崔里特斯｜Trinitas
+Eüreka
+恆月三途 Crescent Lament｜恆月三途｜Crescent Lament
+閃靈 ChthoniC｜閃靈｜ChthoniC
+血肉果汁機 Flesh Juicer｜血肉果汁機｜Flesh Juicer
+達摩樂隊 Dharma｜達摩樂隊｜!Dharma
+暴君 Bloody Tyrant｜暴君｜Bloody Tyrant
+六翼天使 Seraphim｜六翼天使｜!Seraphim
+NINI｜Nini Music
+恐象 Deinovore｜恐象｜Deinovore
+Brain Corrosion
+血麻 Gorepot｜血麻｜Gorepot
+!Ashen
+適者生存 Survival of the Fittest｜適者生存｜Survival of the Fittest
+技術病毒 Polyvirus｜技術病毒｜Polyvirus
+粉紅噪音 Pink Noise｜粉紅噪音｜Pink Noise
+人造花
+刺客 Assassin｜刺客｜!Assassin
+火燒島 Burning Island｜火燒島｜Burning Island
+Infernal Chaos
+Sacred Purge
+Bazöoka
+飯匙槍 Naja Atra｜飯匙槍｜Naja Atra
+黑海樂團 Dark Sea｜黑海樂團｜Dark Sea
+M.E.L.T.

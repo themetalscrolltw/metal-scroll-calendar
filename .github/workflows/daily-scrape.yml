@@ -10,6 +10,10 @@ on:
         description: '只試跑（不寫入資料庫、不發 LINE）'
         type: boolean
         default: true
+      recheck_not_metal:
+        description: '重新檢查「之前判定不是金屬」的頁面（剛更新樂團名單時勾選）'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -33,6 +37,7 @@ jobs:
       GAS_NOTIFY_URL: ${{ secrets.GAS_NOTIFY_URL }}
       # 排程自動執行時一律是正式模式；手動執行時依你勾選的「只試跑」決定
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+      RECHECK_NOT_METAL: ${{ github.event_name == 'workflow_dispatch' && inputs.recheck_not_metal }}
     steps:
       - uses: actions/checkout@v4
 

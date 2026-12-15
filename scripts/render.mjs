@@ -27,6 +27,11 @@ export async function openBrowser(userAgent) {
                     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
                     await sleep(1500);
                 }
+                // 有些網站底部會跳出 Cookie 視窗擋住按鈕：像一般訪客一樣按「全部拒絕」關掉（不同意追蹤）
+                if (loadMore > 0) {
+                    const rej = page.locator('button, a, [role=button]').filter({ hasText: /^\s*(全部拒絕|拒絕全部|Reject all)\s*$/i }).first();
+                    if (await rej.count().catch(() => 0)) { await rej.click({ timeout: 3000 }).catch(() => {}); await sleep(800); }
+                }
                 // 「載入更多」：像一般訪客一樣一直按，直到按鈕消失或連結不再增加（最多 loadMore 次）
                 let clicks = 0;
                 if (loadMore > 0) {
@@ -42,7 +47,11 @@ export async function openBrowser(userAgent) {
                         try {
                             await target.scrollIntoViewIfNeeded({ timeout: 3000 });
                             await target.click({ timeout: 5000 });
-                        } catch { break; }
+                        } catch {
+                            // 被其他東西擋住時，直接對按鈕送出點擊（等同用鍵盤按下去）
+                            const ok = await target.evaluate((el) => { el.click(); return true; }).catch(() => false);
+                            if (!ok) break;
+                        }
                         clicks++;
                         await page.waitForLoadState('networkidle', { timeout: 8000 }).catch(() => {});
                         await sleep(1500);

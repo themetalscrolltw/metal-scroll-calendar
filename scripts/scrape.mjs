@@ -791,6 +791,24 @@ async function main() {
                 else if (src.linkPattern.test(bare)) found.add(bare);
                 else if (/\/activity\//i.test(bare) && l.startsWith(src.home || 'https://')) unmatched.add(l);
             }
+            if (src.renderList) {
+                // 診斷：列表畫面上出現了你名單裡的樂團，但連結沒被收進來？印出那張卡片附近的連結
+                try {
+                    const raw = res.text.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ');
+                    const plain = decodeEntities(raw.replace(/<[^>]+>/g, '\n'));
+                    const hits = scanKnownBands([plain], [], [], manualIdx).slice(0, 12);
+                    for (const name of hits) {
+                        const band = manualBands.find((b) => b.name === name);
+                        let near = [];
+                        for (const al of (band?.aliases || [])) {
+                            const at = raw.toLowerCase().indexOf(String(al).toLowerCase().replace(/\s+/g, ' '));
+                            if (at >= 0) { near = [...raw.slice(Math.max(0, at - 900), at + 300).matchAll(/href\s*=\s*["']([^"']+)["']/gi)].map((m) => m[1]).slice(-3); break; }
+                        }
+                        console.log(`  [${src.name}] 列表畫面上看到名單樂團「${name}」｜附近連結：${near.join(' , ') || '（找不到）'}`);
+                    }
+                    console.log(`  [${src.name}] 列表畫面共 ${(raw.match(/<a\s/gi) || []).length} 個連結標籤、收進 ${found.size} 個活動`);
+                } catch (e) { console.warn('  列表診斷失敗：' + e.message); }
+            }
             if (unmatched.size) console.log(`  [${src.name}] 列表上有 ${unmatched.size} 個「看起來像活動但格式不符」的連結，例如：${[...unmatched].slice(0, 5).join(' ； ')}`);
             if (src.paginate !== 0 && found.size > before) {
                 for (const nx of nextPageLinks(res.text, res.finalUrl || listUrl)) {

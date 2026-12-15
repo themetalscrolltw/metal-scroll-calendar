@@ -422,7 +422,6 @@
                 starListEmpty: '還沒有星號活動。點活動卡片右上角的 ☆，就會收藏到這裡。',
                 starPast: '已結束',
                 starFirstHint: '已收藏！點上方「★ 我的星號活動」就能看到你收藏的所有演出。',
-                addFriendLink: '加入好友',
                 starFail: '操作失敗：',
                 loginFail: '登入失敗：',
                 loginBtn: '使用 LINE 登入',
@@ -432,8 +431,6 @@
                 loginStarBody: '用 LINE 登入後，就能收藏想去的演出，之後隨時在「★ 我的星號活動」查看。',
                 loginViewTitle: '登入後查看你的星號活動',
                 loginViewBody: '用 LINE 登入後，就能在這裡看到你收藏過的所有演出。',
-                loginFriend: '登入時請一併加入官方帳號好友，否則收不到提醒。',
-                addFriendBtn: '加入官方帳號好友',
                 notNow: '先不用'
             },
             en: {
@@ -464,7 +461,6 @@
                 starListEmpty: 'No starred shows yet. Tap the ☆ on an event card to save it here.',
                 starPast: 'Ended',
                 starFirstHint: 'Starred! Open "★ My starred shows" above to see every show you have saved.',
-                addFriendLink: 'Add friend',
                 starFail: 'Failed: ',
                 loginFail: 'Login failed: ',
                 loginBtn: 'Log in with LINE',
@@ -474,8 +470,6 @@
                 loginStarBody: 'Log in with LINE to save the shows you want to see, and find them any time under "★ My starred shows".',
                 loginViewTitle: 'Log in to see your starred shows',
                 loginViewBody: 'Log in with LINE to see every show you have starred.',
-                loginFriend: 'Please add our official account as a friend when logging in, or reminders cannot reach you.',
-                addFriendBtn: 'Add the official account',
                 notNow: 'Not now'
             }
         };
@@ -1118,7 +1112,6 @@
         }
 
         // ===== LINE 登入與星號收藏 =====
-        const LINE_OA_ADD_URL = 'https://line.me/R/ti/p/%40328zhpyy';
         const PENDING_STAR_KEY = 'tms_pending_star';
         const STAR_HINT_KEY = 'tms_star_hint_shown';
 
@@ -1316,8 +1309,7 @@
                 provider: 'custom:line',
                 options: {
                     redirectTo: location.origin + location.pathname,
-                    scopes: 'openid profile',
-                    queryParams: { bot_prompt: 'aggressive' }
+                    scopes: 'openid profile'
                 }
             });
             if (error) {

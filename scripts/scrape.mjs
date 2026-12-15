@@ -681,10 +681,23 @@ async function main() {
     // 已經知道的資料
     const knownSources = new Set((await sbSelectAll('mp_event_sources', [['select', 'source_url']], 'id.asc')).map((r) => canonicalSafe(r.source_url)));
     const seenRows = await sbSelectAll('mp_scrape_seen', [['select', 'url,decision,seen_at']], 'url.asc');
-    const retryAfter = Date.now() - 7 * 86400000;
+    // 看過的頁面不會重讀，但有兩種會再檢查：
+    //  1. 因為缺日期／縣市而略過的（skipped*）：7 天後再試一次
+    //  2. 判定「不是金屬」的（not_metal）：3 天後再看一次——因為你可能後來把樂團加進名單，或主辦補了資料。
+    //     想立刻全部重看：手動執行時勾選「重新檢查不是金屬的頁面」（RECHECK_NOT_METAL=true）
+    const recheckAll = env('RECHECK_NOT_METAL') === 'true';
+    const retrySkipped = Date.now() - 7 * 86400000;
+    const retryNotMetal = Date.now() - 3 * 86400000;
     const seen = new Set(seenRows
-        .filter((r) => !(String(r.decision).startsWith('skipped') && new Date(r.seen_at).getTime() < retryAfter))
+        .filter((r) => {
+            const t = new Date(r.seen_at).getTime();
+            const d = String(r.decision);
+            if (d.startsWith('skipped') && t < retrySkipped) return false;
+            if (d === 'not_metal' && (recheckAll || t < retryNotMetal)) return false;
+            return true;
+        })
         .map((r) => canonicalSafe(r.url)));
+    if (recheckAll) console.log('  已勾選「重新檢查不是金屬的頁面」');
     const existing = await sbSelectAll('mp_events', [['select', 'title,start_date,status,mp_venues(county)'], ['status', 'neq.deleted']], 'id.asc');
     const dupKeys = new Set(existing.map((e) =>
         normalizeTitle(e.title) + '|' + normalizeCounty(e.mp_venues && e.mp_venues.county) + '|' + String(e.start_date || '').slice(0, 10)));

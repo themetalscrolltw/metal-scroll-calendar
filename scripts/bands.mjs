@@ -27,10 +27,14 @@ function cleanBandName(s) {
 
 const JUNK_LINE = /(NTD|TWD|\$|＄|\d\s*[AP]M\b|\d{1,2}:\d{2}|學生|預售|現場票|全票|優待|票價|售票|ADVANCE|DOOR\b)/i;
 
+// 陣容常寫成「名字︱角色」（例如「羅妍婷 YenTing Lo︱詞曲」）：只留名字，樂器／角色不是樂團
+const ROLE_WORD = /^(詞曲|人聲|主唱|合聲|和聲|吉他|電吉他|木吉他|貝斯|電貝斯|鼓|鼓組|鼓手|鍵盤|鋼琴|長笛|小提琴|大提琴|薩克斯風|吹奏|編曲|製作|嘉賓|vocals?|guitars?|bass|drums?|keys|keyboards?|piano|flute|violin|cello)$/i;
+
 function splitBands(s) {
     return String(s || '')
         .split(/\s*(?:、|，|,|\/|／|＋|\+|\bw\/|\bwith\b|\s[xX×]\s)\s*/)
-        .map(cleanBandName)
+        .map((n) => cleanBandName(n.split(/[︱｜|]/)[0]))
+        .filter((n) => !ROLE_WORD.test(n))
         .filter((n) => n.length >= 2 && n.length <= 60 && !JUNK_LINE.test(n) && !/^(and|more|special guest|guest|tba|tbc|嘉賓|更多|待公布|待定)$/i.test(n));
 }
 

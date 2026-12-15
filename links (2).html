@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Metal Scroll | 金屬卷軸 — 社群連結</title>
+    <meta name="description" content="金屬卷軸的社群連結：Instagram、Threads、YouTube、X、Spotify。">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #eef0f7;
+            background-image:
+                radial-gradient(circle at 12% 10%, rgba(67, 56, 202, 0.14) 0%, transparent 42%),
+                radial-gradient(circle at 88% 18%, rgba(30, 58, 138, 0.12) 0%, transparent 45%),
+                linear-gradient(180deg, rgba(238, 240, 247, 0.92) 0%, rgba(244, 241, 234, 0.95) 100%);
+            color: #1e2538;
+        }
+        .glass-indigo-panel {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.86) 0%, rgba(224, 231, 255, 0.52) 100%);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(67, 56, 202, 0.18);
+        }
+        .scroll-frame {
+            position: relative;
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(55, 48, 163, 0.18);
+            box-shadow: 0 14px 36px -18px rgba(30, 41, 59, 0.22);
+        }
+        .scroll-frame::before,
+        .scroll-frame::after {
+            content: "";
+            position: absolute;
+            top: 18px;
+            bottom: 18px;
+            width: 5px;
+            border-radius: 999px;
+            background: linear-gradient(180deg, rgba(55, 48, 163, 0.45) 0%, rgba(180, 172, 154, 0.55) 50%, rgba(55, 48, 163, 0.45) 100%);
+            pointer-events: none;
+        }
+        .scroll-frame::before { left: 8px; }
+        .scroll-frame::after { right: 8px; }
+
+        .link-card {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            background: rgba(244, 241, 234, 0.92);
+            border: 1px solid rgba(55, 48, 163, 0.22);
+            border-radius: 16px;
+            padding: 14px 16px;
+            color: #1e1b4b;
+            text-decoration: none;
+            transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+        }
+        .link-card:hover { transform: translateY(-1px); border-color: rgba(55, 48, 163, 0.55); background: rgba(238, 242, 255, 0.9); }
+        .link-card:focus-visible { outline: 2px solid #3730a3; outline-offset: 2px; }
+        .link-card svg { width: 30px; height: 30px; flex: none; stroke: #3730a3; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+        .link-card .name { font-weight: 700; letter-spacing: 0.06em; font-size: 16px; }
+        .link-card .sub { font-size: 12px; color: rgba(55, 48, 163, 0.72); margin-top: 1px; }
+        .link-card .arrow { margin-left: auto; color: rgba(55, 48, 163, 0.5); font-size: 18px; }
+
+        .link-main { background: linear-gradient(160deg, #312e81, #1e1b4b); border-color: #1e1b4b; color: #fff; }
+        .link-main:hover { background: linear-gradient(160deg, #3b37a0, #26225e); border-color: #1e1b4b; }
+        .link-main svg { stroke: #fff; }
+        .link-main .sub, .link-main .arrow { color: rgba(224, 231, 255, 0.85); }
+
+        .link-red { background: #faf8f6; border-color: rgba(158, 59, 51, 0.4); color: #842d26; }
+        .link-red:hover { background: #fdf2f0; border-color: rgba(158, 59, 51, 0.75); }
+        .link-red svg { stroke: #9e3b33; }
+        .link-red .sub, .link-red .arrow { color: rgba(158, 59, 51, 0.75); }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8 pb-16">
+    <main class="max-w-md mx-auto">
+        <header class="glass-indigo-panel flex items-center gap-3 sm:gap-4 mb-5 p-4 sm:p-5 rounded-2xl shadow-sm">
+            <img src="logo_circle.png" alt="The Metal Scroll Logo" onerror="this.style.display='none'" class="w-14 h-14 rounded-full object-cover border border-indigo-800/20 shrink-0" />
+            <div class="min-w-0">
+                <div class="inline-flex items-center gap-2 text-[11px] font-semibold tracking-widest uppercase text-indigo-800/80 bg-indigo-100/70 px-2.5 py-0.5 rounded-full mb-1 whitespace-nowrap">
+                    <span>THE METAL SCROLL</span>
+                </div>
+                <h1 class="text-lg sm:text-xl font-bold tracking-wide text-indigo-950">金屬卷軸</h1>
+                <p class="text-xs text-indigo-900/70 mt-0.5">全台金屬音樂演出行事曆</p>
+            </div>
+        </header>
+
+        <section class="scroll-frame rounded-2xl p-5 sm:p-6 px-7 sm:px-8 space-y-3">
+
+            <p class="text-[11px] font-semibold tracking-widest text-indigo-800/70">社群追蹤 FOLLOW US</p>
+
+            <a class="link-card" href="https://www.instagram.com/the_metal_scroll/" target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 64 64"><rect x="8" y="8" width="48" height="48" rx="14"/><circle cx="32" cy="32" r="11"/><circle cx="46" cy="18" r="2.5" fill="#3730a3"/></svg>
+                <div><div class="name">Instagram</div><div class="sub">最新消息與活動快訊</div></div>
+                <span class="arrow">›</span>
+            </a>
+            <a class="link-card" href="https://www.threads.com/@the_metal_scroll" target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 64 64"><path d="M44 24c-2-8-8-12-15-12-10 0-17 8-17 20s7 20 18 20c9 0 15-5 15-12 0-7-6-10-13-10-6 0-10 3-10 7 0 3 3 6 8 6 6 0 9-5 9-14"/></svg>
+                <div><div class="name">Threads</div><div class="sub">日常分享與討論</div></div>
+                <span class="arrow">›</span>
+            </a>
+            <a class="link-card" href="https://www.youtube.com/channel/UCHPpqUJHhW61aT6_UCkvPjw" target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 64 64"><rect x="6" y="14" width="52" height="36" rx="10"/><path d="M27 23l14 9-14 9z"/></svg>
+                <div><div class="name">YouTube</div><div class="sub">影片頻道</div></div>
+                <span class="arrow">›</span>
+            </a>
+            <a class="link-card" href="https://x.com/themetalscroll" target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 64 64"><path d="M12 12l40 40M52 12L12 52"/></svg>
+                <div><div class="name">X</div><div class="sub">官方動態與消息</div></div>
+                <span class="arrow">›</span>
+            </a>
+            <a class="link-card" href="https://open.spotify.com/user/314woga5odduqkvzkfhq3j5dsz64" target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="24"/><path d="M18 26c10-3 20-2 29 3M20 35c8-2 16-1 23 3M22 43c6-1 12 0 17 2"/></svg>
+                <div><div class="name">Spotify</div><div class="sub">音樂與歌單</div></div>
+                <span class="arrow">›</span>
+            </a>
+        </section>
+
+        <p class="text-center text-[11px] text-indigo-900/50 mt-5">© The Metal Scroll 金屬卷軸</p>
+    </main>
+</body>
+</html>

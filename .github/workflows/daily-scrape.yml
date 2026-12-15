@@ -28,6 +28,8 @@ jobs:
       LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
       ADMIN_LINE_USER_ID: ${{ secrets.ADMIN_LINE_USER_ID }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+      DISCOGS_TOKEN: ${{ secrets.DISCOGS_TOKEN }}
       GAS_NOTIFY_URL: ${{ secrets.GAS_NOTIFY_URL }}
       # 排程自動執行時一律是正式模式；手動執行時依你勾選的「只試跑」決定
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
@@ -47,10 +49,6 @@ jobs:
         id: scrape
         continue-on-error: true
         run: node scripts/scrape.mjs
-
-      - name: 提醒：演出前 3 天 LINE 通知
-        if: always()
-        run: node scripts/remind.mjs
 
       - name: 爬蟲若失敗，讓這次執行顯示紅燈
         if: steps.scrape.outcome == 'failure'

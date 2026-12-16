@@ -46,6 +46,15 @@ export const DEFAULT_SOURCES = [
         linkPattern: /^https:\/\/go\.fansi\.me\/events\/\d+$/i,
         maxNew: 60,
     },
+    {
+        // 惡月上昇（Bad Moon Rising）的售票頁，平台是 Oen（應援科技）。網頁靠 JavaScript 顯示，所以用瀏覽器讀公開頁面。
+        // 這個主辦辦的都是金屬演出，所以 assumeMetal:true＝不用靠樂團名單判斷，直接當金屬（仍然只進待審核）。
+        // 讀取前一樣會先檢查網站的 robots.txt；不允許就會自動停止。
+        id: 'oen-bmr', name: '惡月上昇（Oen）', home: 'https://badmoonrising.oen.tw', enabled: true, render: true, assumeMetal: true,
+        listUrls: () => ['https://badmoonrising.oen.tw/'],
+        linkPattern: /^https:\/\/badmoonrising\.oen\.tw\/events\/[A-Za-z0-9_-]+$/i,
+        maxNew: 30,
+    },
 ];
 
 function loadSources() {
@@ -445,13 +454,58 @@ function matchKnownVenue(name, venues, strict = false) {
 }
 
 
+// 逐行找「地點」：支援「地點：xxx」「地點 xxx」，或「地點」單獨一行、下一行才是內容。
+// 回傳 full（整行，含地址，用來判斷縣市）與 venueGuess（逗號前的場地名稱）。
+export function lineLocation(lines) {
+    const re = /^(?:活動地點|地點|場地|Venue|Location)\s*[:：｜|]?\s*(.*)$/i;
+    const arr = lines || [];
+    for (let i = 0; i < arr.length; i++) {
+        const m = String(arr[i]).match(re);
+        if (!m) continue;
+        let full = m[1].trim();
+        if (!full && arr[i + 1]) full = String(arr[i + 1]).trim();
+        if (full.length < 2) continue;
+        full = full.slice(0, 120);
+        const venueGuess = full.split(/[，,、]/)[0].trim().slice(0, 60);
+        if (venueGuess.length >= 2) return { full, venueGuess };
+    }
+    return null;
+}
+
+const lineupList0 = (ai, ld, opts) => !!((ai && ai.lineup && ai.lineup.length) || ldPerformers(ld).length || (opts && opts.lineupOverride && opts.lineupOverride.length));
+
+const WEEKDAY_ZH = { '日': 0, '天': 0, '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6 };
+
+// 找出頁面上「可能哪裡怪怪的」的地方，回傳一串中文提醒
+export function findWarnings(text, start, newVenue, venue, noLineup) {
+    const w = [];
+    const t = String(text || '');
+    const ended = /(活動已結束|已結束|售票結束|已截止|活動結束)/.test(t);
+    const selling = /(預售票已開賣|售票中|立即購票|開放購票|已開賣|熱賣中|搶票中)/.test(t);
+    if (ended && selling) w.push('頁面同時出現「已開賣／售票中」和「已結束」，狀態互相矛盾，請核對日期');
+    else if (ended) w.push('頁面出現「已結束」字樣，但日期是未來，請核對');
+    if (/(暫定|待定|tentative|\bTBC\b|\bTBA\b)/i.test(t)) w.push('頁面註明時間或內容為暫定');
+    // 星期對不上：頁面寫「9月13日（週日）」，但那天其實不是週日
+    if (start && start.date) {
+        const [y, mo, d] = start.date.split('-').map(Number);
+        const wd = new Date(Date.UTC(y, mo - 1, d)).getUTCDay();
+        for (const m of t.matchAll(/(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*[（(]\s*(?:週|周|星期)([一二三四五六日天])/g)) {
+            if (Number(m[1]) === mo && Number(m[2]) === d && WEEKDAY_ZH[m[3]] !== wd) { w.push(`頁面寫 ${mo}/${d}（週${m[3]}），但那天實際不是週${m[3]}`); break; }
+        }
+    }
+    if (newVenue && venue) w.push(`場地「${venue}」不在你的場地清單，通過後會新增一個場地（請確認名稱、有沒有重複）`);
+    if (noLineup) w.push('找不到陣容');
+    return w;
+}
+
 // opts：{ ld（指定用哪一場，系列活動用）, n（第幾場）, suffixVenue, metalOverride:{hit,reason}, lineupOverride:[樂團] }
 export function buildCandidate(pageUrl, source, page, ai, todayStr, knownVenues = [], stop = null, opts = {}) {
     const ld = opts.ld || page.events[0] || null;
     const head = [page.title, page.description, ld && ld.name, ld && ld.description].join('\n');
     const body = page.text.slice(0, 4000);
-    const metal = matchMetal(head, body);
-    if (ai && ai.is_metal_show === false) return { decision: 'not_metal' };
+    const assumed = !!(source && source.assumeMetal);
+    const metal = assumed ? { hit: true, keywords: [] } : matchMetal(head, body);
+    if (ai && ai.is_metal_show === false && !assumed) return { decision: 'not_metal' };
     const byBands = !metal.hit && opts.metalOverride && opts.metalOverride.hit ? opts.metalOverride : null;
     if (!metal.hit && !byBands && !(ai && ai.is_metal_show === true)) return { decision: 'not_metal' };
 
@@ -488,13 +542,25 @@ export function buildCandidate(pageUrl, source, page, ai, todayStr, knownVenues 
         if (!county && guess) county = findCounty(guess);
         if (!venue && guess) venue = clean(guess.replace(/^(台北市|新北市|桃園市|台中市|台南市|高雄市|基隆市|新竹[市縣]|苗栗縣|彰化縣|南投縣|雲林縣|嘉義[市縣]|屏東縣|宜蘭縣|花蓮縣|台東縣|澎湖縣|金門縣|連江縣|新北|台北|桃園|台中|台南|高雄|基隆|苗栗|彰化|南投|雲林|屏東|宜蘭|花蓮|台東|澎湖)\s*/, ''), 80);
     }
+    // 有些頁面（例如 Oen）寫「地點」後面沒有冒號、或名稱和地址寫在同一行：用逐行讀取補救
+    if ((!county || !venue) && !stop) {
+        const fb = lineLocation(page.lines);
+        if (fb) {
+            if (!guess) guess = fb.venueGuess;
+            if (!county) county = findCounty(fb.full);
+            if (!venue) venue = clean(fb.venueGuess, 80);
+        }
+    }
     // 先對照已知場地（你的資料庫 → 內建名單）：對得上就用標準名稱，縣市沒寫也能補上
     const probe = guess || venue || loc.name;
     const known = probe ? (matchKnownVenue(probe, knownVenues) || matchKnownVenue(probe, BUILTIN_VENUES, true)) : null;
     if (known) { venue = known.name; if (!county) county = known.county; }
+    else if (/[，,]/.test(venue)) venue = clean(venue.split(/[，,]/)[0], 80) || venue; // 名稱後面接的是地址：只留場地名稱
     if (!county) return { decision: 'skipped_nocounty', title, venueGuess: guess || venue };
     if (!venue) return { decision: 'skipped_novenue', title };
 
+    // 疑點提醒：這些不會擋下場次（仍然只進待審核），只是在通知裡標出來，請你核對
+    const warnings = findWarnings(page.text.slice(0, 6000), start, !known, venue, !lineupList0(ai, ld, opts));
     const lineupList = (ai && ai.lineup && ai.lineup.length ? ai.lineup : (ldPerformers(ld).length ? ldPerformers(ld) : (opts.lineupOverride || [])));
     let lineup = lineupList.length ? lineupList.join(', ') : '（陣容待確認，請見活動頁）';
     if (!start.time) lineup += ' [TBD_START_TIME]';
@@ -510,7 +576,8 @@ export function buildCandidate(pageUrl, source, page, ai, todayStr, knownVenues 
         county,
         venue,
         keywords: metal.keywords,
-        reason: byBands ? byBands.reason : '',
+        reason: byBands ? byBands.reason : (assumed ? '主辦「' + source.name + '」的場次一律視為金屬' : ''),
+        warnings,
         usedAi: !!ai,
         sourceUrl: stop && stop.n > 1 ? pageUrl + '#stop' + stop.n : (opts.n > 1 ? pageUrl + '#stop' + opts.n : pageUrl),
         sourceName: source.name,
@@ -942,6 +1009,7 @@ async function main() {
             dupKeys.add(key);
             addDay(cand.title, cand.county, cand.startDateOnly);
             console.log(`  ✔ [${src.name}] ${cand.startDateOnly} ${cand.county} ${cand.venue}｜${cand.title}${cand.usedAi ? '（Gemini 整理）' : ''}${cand.reason ? '｜' + cand.reason : ''}`);
+            for (const w of cand.warnings || []) console.log(`      ⚠ ${w}`);
             if (!DRY_RUN) {
                 try {
                     await insertCandidate(cand);
@@ -975,6 +1043,7 @@ async function main() {
         appendFileSync(env('GITHUB_STEP_SUMMARY'),
             `## 爬蟲結果（${today}）${DRY_RUN ? '・試跑' : ''}\n\n${summary}\n\n新增 ${inserted.length} 筆待審核。\n` +
             (bandInfo ? `\n${bandInfo}\n` : '') +
+            (inserted.some((c) => (c.warnings || []).length) ? `\n### ⚠ 這幾場有疑點，審核前請先核對\n${inserted.filter((c) => (c.warnings || []).length).map((c) => '- ' + c.startDateOnly + ' ' + c.title + '\n' + c.warnings.map((w) => '  - ' + w).join('\n')).join('\n')}\n` : '') +
             (inserted.some((c) => c.reason) ? `\n依樂團判斷收進來的：\n${inserted.filter((c) => c.reason).map((c) => '- ' + c.title + '｜' + c.reason).join('\n')}\n` : '') +
             (bandUnknown.length ? `\n<details><summary>這次沒能判斷曲風的場次 ${bandUnknown.length} 場（沒有收進來；知道是金屬就加進 data/metal_bands.txt）</summary>\n\n\`\`\`\n${bandUnknown.join('\n')}\n\`\`\`\n</details>\n` : '') +
             (skippedList.length ? `\n<details><summary>略過 ${skippedList.length} 筆</summary>\n\n\`\`\`\n${skippedList.join('\n')}\n\`\`\`\n</details>\n` : ''));
@@ -993,6 +1062,10 @@ async function main() {
     if (inserted.length > 0) {
         const top = inserted.slice(0, 8).map((c, i) => `${i + 1}. ${c.startDateOnly.slice(5)} ${c.county} ${c.title}`).join('\n');
         message = `【金屬卷軸】今天新抓到 ${inserted.length} 場待審核\n${top}${inserted.length > 8 ? `\n…還有 ${inserted.length - 8} 場` : ''}\n\n審核後台：${ADMIN_URL}`;
+        const flagged = inserted.filter((c) => (c.warnings || []).length);
+        if (flagged.length) {
+            message += `\n\n⚠ 有疑點請先核對（${flagged.length} 場）：\n` + flagged.slice(0, 6).map((c) => `・${c.startDateOnly.slice(5)} ${c.title.slice(0, 24)}\n  ${c.warnings.join('；').slice(0, 120)}`).join('\n');
+        }
         if (skippedList.length) message += `\n（另有 ${skippedList.length} 場缺資料已略過）`;
     } else if (allBroken) {
         message = '【金屬卷軸】⚠ 今天爬蟲讀不到任何售票網站的活動列表（可能被擋或網站改版），請到 GitHub Actions 看日誌。';
@@ -1016,7 +1089,9 @@ async function sendDigestEmail(inserted, skippedList, today) {
         date: today,
         count: inserted.length,
         items: inserted.slice(0, 40).map((c) => ({
-            title: c.title, date: c.startDateOnly, county: c.county, venue: c.venue, source: c.sourceName, url: c.sourceUrl, reason: c.reason || '',
+            title: c.title, date: c.startDateOnly, county: c.county, venue: c.venue, source: c.sourceName, url: c.sourceUrl,
+            // 疑點提醒併進「reason」欄位，原本的 Apps Script 不用改就看得到
+            reason: [c.reason || '', ...(c.warnings || []).map((w) => '⚠ ' + w)].filter(Boolean).join('｜'),
         })),
         skippedCount: skippedList.length,
         skipped: skippedList.slice(0, 20),

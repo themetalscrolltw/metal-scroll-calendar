@@ -897,6 +897,16 @@ async function main() {
         }
         if (extraPages) console.log(`  [${src.name}] 列表跟著翻了 ${extraPages} 頁`);
         st.links = found.size;
+        // 來源很少連結時（例如單一主辦的售票頁），把每個連結目前的狀態印出來，方便看出「為什麼沒有新的」
+        if (found.size > 0 && found.size <= 8) {
+            for (const u of found) {
+                const sr = seenRows.find((r) => canonicalSafe(r.url) === u);
+                const state = knownSources.has(u) ? '已經在你的活動資料庫裡（所以不會再抓）'
+                    : sr ? `之前看過：判定「${sr.decision}」，${String(sr.seen_at).slice(0, 16)}`
+                    : '新連結（這次會讀）';
+                console.log(`  [${src.name}] 列表上的活動：${u} → ${state}`);
+            }
+        }
         const fresh = [...found].filter((u) => !knownSources.has(u) && !seen.has(u));
         st.fresh = fresh.length;
         queue.push(...fresh.slice(0, src.maxNew || fresh.length).map((u) => ({ url: u, src })));

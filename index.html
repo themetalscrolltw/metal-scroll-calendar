@@ -647,6 +647,27 @@
             return String(rawStart).replace('T', ' ').split(' ')[0].slice(0, 10);
         }
 
+        // 活動有沒有涵蓋某一天：從開始日到結束日，每一天都算（兩天的活動兩格都會出現）
+        function eventCoversDate(ev, dateStr) {
+            if (!ev || !ev.start_date || !dateStr) return false;
+            const s = getEventDatePart(ev.start_date);
+            if (!s) return false;
+            if (s === dateStr) return true;
+            let e = ev.end_date ? getEventDatePart(ev.end_date) : s;
+            if (!e || e < s) e = s;
+            // 結束時間在隔天凌晨（00:01～05:59，例如演到 01:00）：算前一天結束，不要多佔一格
+            const et = ev.end_date ? getEventTimePart(ev.end_date) : '';
+            if (e > s && et && et !== '00:00' && et < '06:00') {
+                const d = new Date(e + 'T00:00:00Z');
+                d.setUTCDate(d.getUTCDate() - 1);
+                e = d.toISOString().slice(0, 10);
+            }
+            // 保護：結束日離開始日超過 14 天，多半是資料填錯，只放在開始那天
+            const span = (Date.parse(e + 'T00:00:00Z') - Date.parse(s + 'T00:00:00Z')) / 86400000;
+            if (span > 14) return false;
+            return dateStr > s && dateStr <= e;
+        }
+
         function getEventTimePart(rawStart) {
             if (!rawStart) return '';
             const parts = String(rawStart).replace('T', ' ').split(' ');
@@ -690,7 +711,7 @@
         function countEventsOnDate(dateStr) {
             if (!dateStr) return 0;
             return getVisibleEvents().filter(function(ev) {
-                return ev.start_date && getEventDatePart(ev.start_date) === dateStr;
+                return eventCoversDate(ev, dateStr);
             }).length;
         }
 
@@ -958,7 +979,7 @@
 
             const dayEvents = getVisibleEvents()
                 .filter(function(ev) {
-                    return ev.start_date && getEventDatePart(ev.start_date) === selectedMobileDateStr;
+                    return eventCoversDate(ev, selectedMobileDateStr);
                 })
                 .sort(compareEventsByStartTime);
 
@@ -1040,7 +1061,7 @@
         function getDayEvents(dateStr) {
             return getVisibleEvents()
                 .filter(function(ev) {
-                    return ev.start_date && getEventDatePart(ev.start_date) === dateStr;
+                    return eventCoversDate(ev, dateStr);
                 })
                 .sort(compareEventsByStartTime);
         }
@@ -1086,7 +1107,7 @@
             if (!isOtherMonth && dateStr) {
                 const dayEvents = getVisibleEvents()
                     .filter(function(ev) {
-                        return ev.start_date && getEventDatePart(ev.start_date) === dateStr;
+                        return eventCoversDate(ev, dateStr);
                     })
                     .sort(compareEventsByStartTime);
 

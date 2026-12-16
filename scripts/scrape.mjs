@@ -46,15 +46,6 @@ export const DEFAULT_SOURCES = [
         linkPattern: /^https:\/\/go\.fansi\.me\/events\/\d+$/i,
         maxNew: 60,
     },
-    {
-        // 惡月上昇（Bad Moon Rising）的售票頁，平台是 Oen（應援科技）。網頁靠 JavaScript 顯示，所以用瀏覽器讀公開頁面。
-        // 這個主辦辦的都是金屬演出，所以 assumeMetal:true＝不用靠樂團名單判斷，直接當金屬（仍然只進待審核）。
-        // 讀取前一樣會先檢查網站的 robots.txt；不允許就會自動停止。
-        id: 'oen-bmr', name: '惡月上昇（Oen）', home: 'https://badmoonrising.oen.tw', enabled: true, render: true, assumeMetal: true,
-        listUrls: () => ['https://badmoonrising.oen.tw/'],
-        linkPattern: /^https:\/\/badmoonrising\.oen\.tw\/events\/[A-Za-z0-9_-]+$/i,
-        maxNew: 30,
-    },
 ];
 
 function loadSources() {

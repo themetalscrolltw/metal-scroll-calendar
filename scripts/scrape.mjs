@@ -551,6 +551,12 @@ export function buildCandidate(pageUrl, source, page, ai, todayStr, knownVenues 
             if (!venue) venue = clean(fb.venueGuess, 80);
         }
     }
+    // Oen 的頁面沒有「地點」標籤，只有一行「臺北市 萬華區 …Jack Studio 杰克音樂」：
+    // 只對這類主辦專屬來源，拿你的場地清單去比對頁面開頭的文字（對得上才採用）
+    if ((!county || !venue) && !stop && source && source.assumeMetal) {
+        const kv = matchKnownVenue(page.text.slice(0, 1500), knownVenues);
+        if (kv) { venue = kv.name; if (!county) county = kv.county; }
+    }
     // 先對照已知場地（你的資料庫 → 內建名單）：對得上就用標準名稱，縣市沒寫也能補上
     const probe = guess || venue || loc.name;
     const known = probe ? (matchKnownVenue(probe, knownVenues) || matchKnownVenue(probe, BUILTIN_VENUES, true)) : null;
@@ -560,7 +566,7 @@ export function buildCandidate(pageUrl, source, page, ai, todayStr, knownVenues 
     if (!venue) return { decision: 'skipped_novenue', title };
 
     // 疑點提醒：這些不會擋下場次（仍然只進待審核），只是在通知裡標出來，請你核對
-    const warnings = findWarnings(page.text.slice(0, 6000), start, !known, venue, !lineupList0(ai, ld, opts));
+    const warnings = findWarnings(page.text.slice(0, 6000), start, !known, venue, !lineupList0(ai, ld, opts)).filter((w) => !(assumed && /暫定/.test(w))); // 惡月每一頁都寫「時間暫定」，不當疑點
     const lineupList = (ai && ai.lineup && ai.lineup.length ? ai.lineup : (ldPerformers(ld).length ? ldPerformers(ld) : (opts.lineupOverride || [])));
     let lineup = lineupList.length ? lineupList.join(', ') : '（陣容待確認，請見活動頁）';
     if (!start.time) lineup += ' [TBD_START_TIME]';

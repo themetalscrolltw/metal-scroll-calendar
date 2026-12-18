@@ -66,6 +66,10 @@
                         class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-200/80 text-slate-700 hover:bg-slate-300/80 cursor-pointer">
                         垃圾桶 (<span id="trashCount">0</span>)
                     </button>
+                    <button type="button" id="tabStatsBtn" onclick="switchTab('stats')"
+                        class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-200/80 text-slate-700 hover:bg-slate-300/80 cursor-pointer">
+                        統計
+                    </button>
                     <span id="dupSummaryBadge" class="hidden px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">
                         ! 重複投遞待確認：<span id="dupCount">0</span> 筆
                     </span>
@@ -78,7 +82,7 @@
             </div>
 
             <!-- 篩選列：狀態標籤、日期選擇、排序方式、關鍵字搜尋 -->
-            <div class="rounded-xl bg-white/75 border border-indigo-900/15 p-3.5 mb-5 space-y-3">
+            <div id="filterBar" class="rounded-xl bg-white/75 border border-indigo-900/15 p-3.5 mb-5 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <!-- 狀態標籤（全部 / 待審核 / 已上線 / 重複待確認） -->
                     <div id="statusFilterGroup" class="flex flex-wrap items-center gap-1.5">
@@ -132,6 +136,22 @@
                         </button>
                     </div>
                 </div>
+            </div>
+
+            <!-- 統計分頁 -->
+            <div id="statsPanel" class="hidden">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div class="flex items-center gap-1.5 text-xs">
+                        <span class="font-bold text-indigo-950">區間：</span>
+                        <button type="button" data-days="7" onclick="loadStats(7)" class="stats-range px-3 py-1.5 rounded-lg font-bold cursor-pointer">近 7 天</button>
+                        <button type="button" data-days="30" onclick="loadStats(30)" class="stats-range px-3 py-1.5 rounded-lg font-bold cursor-pointer">近 30 天</button>
+                        <button type="button" data-days="90" onclick="loadStats(90)" class="stats-range px-3 py-1.5 rounded-lg font-bold cursor-pointer">近 90 天</button>
+                    </div>
+                    <button type="button" onclick="loadStats(statsDays)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-900/10 hover:bg-indigo-900/20 text-indigo-950 cursor-pointer">重新整理統計</button>
+                </div>
+                <p id="statsMsg" class="text-sm text-slate-500 mb-3"></p>
+                <div id="statsBody"></div>
+                <p class="text-[11px] text-slate-500 mt-4">統計為匿名資料（隨機代號），「不同訪客」代表不同瀏覽器，同一人換手機或換瀏覽器會被算成不同人。日期以台灣時間計算。</p>
             </div>
 
             <div id="loading" class="text-center py-8 text-slate-500 text-sm">載入中...</div>
@@ -358,16 +378,102 @@
 
         function switchTab(tab) {
             currentTab = tab;
-            const activeBtn = document.getElementById('tabActiveBtn');
-            const trashBtn = document.getElementById('tabTrashBtn');
-            if (tab === 'active') {
-                activeBtn.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-indigo-900 text-white cursor-pointer';
-                trashBtn.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-slate-200/80 text-slate-700 hover:bg-slate-300/80 cursor-pointer';
-            } else {
-                trashBtn.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-rose-700 text-white cursor-pointer';
-                activeBtn.className = 'px-4 py-2 rounded-xl text-xs font-bold bg-slate-200/80 text-slate-700 hover:bg-slate-300/80 cursor-pointer';
-            }
+            const btns = { active: 'tabActiveBtn', trash: 'tabTrashBtn', stats: 'tabStatsBtn' };
+            const off = 'px-4 py-2 rounded-xl text-xs font-bold bg-slate-200/80 text-slate-700 hover:bg-slate-300/80 cursor-pointer';
+            const onCls = {
+                active: 'px-4 py-2 rounded-xl text-xs font-bold bg-indigo-900 text-white cursor-pointer',
+                trash: 'px-4 py-2 rounded-xl text-xs font-bold bg-rose-700 text-white cursor-pointer',
+                stats: 'px-4 py-2 rounded-xl text-xs font-bold bg-emerald-700 text-white cursor-pointer'
+            };
+            Object.keys(btns).forEach(function(k) {
+                document.getElementById(btns[k]).className = (k === tab) ? onCls[k] : off;
+            });
+            const isStats = tab === 'stats';
+            document.getElementById('statsPanel').classList.toggle('hidden', !isStats);
+            document.getElementById('filterBar').classList.toggle('hidden', isStats);
+            document.getElementById('eventCards').classList.toggle('hidden', isStats);
+            if (isStats) { loadStats(statsDays); return; }
             renderEvents();
+        }
+
+        // ===== 統計分頁 =====
+        let statsDays = 30;
+        function esc(v) {
+            return String(v == null ? '' : v).replace(/[&<>"']/g, function(ch) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+            });
+        }
+        function statCard(label, value, sub, tone) {
+            const tones = { indigo: 'border-indigo-900/20', green: 'border-emerald-700/30', amber: 'border-amber-500/40' };
+            return '<div class="rounded-xl bg-white/80 border ' + (tones[tone] || tones.indigo) + ' p-3.5">' +
+                '<div class="text-[11px] font-bold text-slate-500 tracking-wide">' + esc(label) + '</div>' +
+                '<div class="text-2xl font-extrabold text-indigo-950 mt-1">' + esc(value) + '</div>' +
+                (sub ? '<div class="text-[11px] text-slate-500 mt-0.5">' + esc(sub) + '</div>' : '') +
+                '</div>';
+        }
+        async function loadStats(days) {
+            statsDays = days;
+            document.querySelectorAll('.stats-range').forEach(function(b) {
+                const on = Number(b.getAttribute('data-days')) === days;
+                b.className = 'stats-range px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ' +
+                    (on ? 'bg-emerald-700 text-white' : 'bg-slate-200/80 text-slate-700 hover:bg-slate-300/80');
+            });
+            const msg = document.getElementById('statsMsg');
+            const body = document.getElementById('statsBody');
+            msg.textContent = '統計載入中...';
+            body.innerHTML = '';
+            const { data, error } = await supabaseClient.rpc('mp_get_stats', { p_days: days });
+            if (error) {
+                msg.textContent = '載入統計失敗：' + error.message + '（如果是第一次使用，請先在 Supabase 執行 analytics_setup.sql）';
+                return;
+            }
+            msg.textContent = '';
+            const t = data.totals || {};
+            const acc = data.accounts || {};
+            const prov = acc.by_provider || {};
+            let html = '';
+            html += '<h3 class="text-sm font-bold text-indigo-950 mb-2">月曆使用狀況（近 ' + esc(data.days) + ' 天）</h3>';
+            html += '<div class="grid grid-cols-2 md:grid-cols-4 gap-2.5 mb-5">' +
+                statCard('開啟月曆（次）', t.page_views || 0, '每個瀏覽分頁算一次', 'indigo') +
+                statCard('不同訪客', t.visitors || 0, '以瀏覽器計算', 'indigo') +
+                statCard('點「前往售票」（次）', t.ticket_clicks || 0, (t.ticket_visitors || 0) + ' 個不同訪客', 'green') +
+                statCard('點「影片介紹」（次）', t.intro_clicks || 0, '', 'green') +
+                statCard('點「樂迷票選」（次）', t.vote_clicks || 0, '月曆上的票選卡片', 'amber') +
+                statCard('點廣告橫幅（次）', t.ad_clicks || 0, '', 'amber') +
+                '</div>';
+            html += '<h3 class="text-sm font-bold text-indigo-950 mb-2">帳號（累計，不分區間）</h3>';
+            html += '<div class="grid grid-cols-2 md:grid-cols-4 gap-2.5 mb-5">' +
+                statCard('LINE 登入人數', prov['custom:line'] || 0, '', 'green') +
+                statCard('Google 登入人數', prov['google'] || 0, '主要是問卷填答者', 'indigo') +
+                statCard('有收藏過星號的人', acc.starred_users || 0, '', 'indigo') +
+                statCard('星號收藏總數', acc.total_stars || 0, '', 'indigo') +
+                '</div>';
+            const daily = data.daily || [];
+            const maxV = Math.max.apply(null, daily.map(function(d) { return d.views; }).concat([1]));
+            html += '<h3 class="text-sm font-bold text-indigo-950 mb-2">每日狀況</h3>';
+            html += '<div class="rounded-xl bg-white/80 border border-indigo-900/15 p-3 mb-5 max-h-80 overflow-y-auto"><table class="w-full text-xs">' +
+                '<thead><tr class="text-slate-500 text-left"><th class="py-1 pr-2">日期</th><th class="py-1 pr-2">開啟（次）</th><th class="py-1 pr-2">訪客</th><th class="py-1 pr-2">點售票</th><th class="py-1 w-1/3"></th></tr></thead><tbody>' +
+                daily.slice().reverse().map(function(d) {
+                    return '<tr class="border-t border-indigo-900/10"><td class="py-1 pr-2 font-semibold text-indigo-950">' + esc(String(d.day).slice(5)) + '</td>' +
+                        '<td class="py-1 pr-2">' + esc(d.views) + '</td><td class="py-1 pr-2">' + esc(d.visitors) + '</td><td class="py-1 pr-2">' + esc(d.tickets) + '</td>' +
+                        '<td class="py-1"><div class="h-2 rounded-full bg-indigo-700/70" style="width:' + Math.round(d.views / maxV * 100) + '%"></div></td></tr>';
+                }).join('') + '</tbody></table></div>';
+            const top = data.top_events || [];
+            html += '<h3 class="text-sm font-bold text-indigo-950 mb-2">最多人點的活動（近 ' + esc(data.days) + ' 天）</h3>';
+            html += top.length
+                ? '<div class="rounded-xl bg-white/80 border border-indigo-900/15 p-3 mb-5"><table class="w-full text-xs"><thead><tr class="text-slate-500 text-left"><th class="py-1 pr-2">活動</th><th class="py-1 pr-2">點售票</th><th class="py-1">點影片介紹</th></tr></thead><tbody>' +
+                    top.map(function(e) {
+                        return '<tr class="border-t border-indigo-900/10"><td class="py-1.5 pr-2 font-semibold text-indigo-950 break-words">' + esc(e.title) + '</td><td class="py-1.5 pr-2">' + esc(e.ticket_clicks) + '</td><td class="py-1.5">' + esc(e.intro_clicks) + '</td></tr>';
+                    }).join('') + '</tbody></table></div>'
+                : '<p class="text-xs text-slate-500 mb-5">這個區間還沒有活動被點擊。</p>';
+            const src = data.sources || [];
+            html += '<h3 class="text-sm font-bold text-indigo-950 mb-2">來源標記</h3>';
+            html += '<div class="rounded-xl bg-white/80 border border-indigo-900/15 p-3"><table class="w-full text-xs"><thead><tr class="text-slate-500 text-left"><th class="py-1 pr-2">來源</th><th class="py-1 pr-2">開啟（次）</th><th class="py-1">訪客</th></tr></thead><tbody>' +
+                (src.length ? src.map(function(r) {
+                    return '<tr class="border-t border-indigo-900/10"><td class="py-1.5 pr-2 font-semibold text-indigo-950">' + esc(r.src) + '</td><td class="py-1.5 pr-2">' + esc(r.views) + '</td><td class="py-1.5">' + esc(r.visitors) + '</td></tr>';
+                }).join('') : '<tr><td colspan="3" class="py-2 text-slate-500">尚無資料</td></tr>') +
+                '</tbody></table><p class="text-[11px] text-slate-500 mt-2">在連結後面加上 <code>?src=標記</code>（例如 LINE 選單用 <code>?src=line</code>），這裡就會分開統計。</p></div>';
+            body.innerHTML = html;
         }
 
         function setStatusFilter(nextStatus) {

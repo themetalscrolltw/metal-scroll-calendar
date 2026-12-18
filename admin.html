@@ -140,14 +140,22 @@
 
             <!-- 統計分頁 -->
             <div id="statsPanel" class="hidden">
-                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-                    <div class="flex items-center gap-1.5 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <div class="flex flex-wrap items-center gap-1.5 text-xs">
                         <span class="font-bold text-indigo-950">區間：</span>
                         <button type="button" data-days="7" onclick="loadStats(7)" class="stats-range px-3 py-1.5 rounded-lg font-bold cursor-pointer">近 7 天</button>
                         <button type="button" data-days="30" onclick="loadStats(30)" class="stats-range px-3 py-1.5 rounded-lg font-bold cursor-pointer">近 30 天</button>
                         <button type="button" data-days="90" onclick="loadStats(90)" class="stats-range px-3 py-1.5 rounded-lg font-bold cursor-pointer">近 90 天</button>
                     </div>
-                    <button type="button" onclick="loadStats(statsDays)" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-900/10 hover:bg-indigo-900/20 text-indigo-950 cursor-pointer">重新整理統計</button>
+                    <button type="button" onclick="refreshStats()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-900/10 hover:bg-indigo-900/20 text-indigo-950 cursor-pointer">重新整理統計</button>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 text-xs mb-4">
+                    <span class="font-bold text-indigo-950">自訂：</span>
+                    <input type="date" id="statsFrom" class="px-2 py-1.5 rounded-lg border border-indigo-900/20 bg-white text-xs" />
+                    <span class="text-slate-500">～</span>
+                    <input type="date" id="statsTo" class="px-2 py-1.5 rounded-lg border border-indigo-900/20 bg-white text-xs" />
+                    <button type="button" id="statsApplyBtn" onclick="applyCustomRange()" class="px-3 py-1.5 rounded-lg font-bold cursor-pointer bg-slate-200/80 text-slate-700 hover:bg-slate-300/80">查詢</button>
+                    <span class="text-[11px] text-slate-500">最多 366 天，以台灣時間計算</span>
                 </div>
                 <p id="statsMsg" class="text-sm text-slate-500 mb-3"></p>
                 <div id="statsBody"></div>
@@ -392,12 +400,13 @@
             document.getElementById('statsPanel').classList.toggle('hidden', !isStats);
             document.getElementById('filterBar').classList.toggle('hidden', isStats);
             document.getElementById('eventCards').classList.toggle('hidden', isStats);
-            if (isStats) { loadStats(statsDays); return; }
+            if (isStats) { refreshStats(); return; }
             renderEvents();
         }
 
         // ===== 統計分頁 =====
         let statsDays = 30;
+        let statsCustom = null; // { from, to }：使用自訂區間時才有值
         function esc(v) {
             return String(v == null ? '' : v).replace(/[&<>"']/g, function(ch) {
                 return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
@@ -411,28 +420,66 @@
                 (sub ? '<div class="text-[11px] text-slate-500 mt-0.5">' + esc(sub) + '</div>' : '') +
                 '</div>';
         }
-        async function loadStats(days) {
-            statsDays = days;
+        function tpeToday() {
+            try { return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' }); }
+            catch (e) { return new Date().toISOString().slice(0, 10); }
+        }
+        function shiftDate(iso, n) {
+            const d = new Date(iso + 'T00:00:00Z');
+            d.setUTCDate(d.getUTCDate() + n);
+            return d.toISOString().slice(0, 10);
+        }
+        function paintStatsButtons() {
             document.querySelectorAll('.stats-range').forEach(function(b) {
-                const on = Number(b.getAttribute('data-days')) === days;
+                const on = !statsCustom && Number(b.getAttribute('data-days')) === statsDays;
                 b.className = 'stats-range px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ' +
                     (on ? 'bg-emerald-700 text-white' : 'bg-slate-200/80 text-slate-700 hover:bg-slate-300/80');
             });
+            const ab = document.getElementById('statsApplyBtn');
+            if (ab) ab.className = 'px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ' +
+                (statsCustom ? 'bg-emerald-700 text-white' : 'bg-slate-200/80 text-slate-700 hover:bg-slate-300/80');
+        }
+        function refreshStats() {
+            if (statsCustom) { runStats(statsCustom.from, statsCustom.to); }
+            else { loadStats(statsDays); }
+        }
+        function loadStats(days) {
+            statsDays = days;
+            statsCustom = null;
+            const to = tpeToday();
+            const from = shiftDate(to, -(days - 1));
+            document.getElementById('statsFrom').value = from;
+            document.getElementById('statsTo').value = to;
+            return runStats(from, to);
+        }
+        function applyCustomRange() {
+            const from = document.getElementById('statsFrom').value;
+            const to = document.getElementById('statsTo').value;
+            const msg = document.getElementById('statsMsg');
+            if (!from || !to) { msg.textContent = '請選擇起日與迄日。'; return; }
+            if (from > to) { msg.textContent = '起日不能晚於迄日。'; return; }
+            if ((new Date(to) - new Date(from)) / 86400000 > 365) { msg.textContent = '區間最多 366 天，請縮短日期範圍。'; return; }
+            statsCustom = { from: from, to: to };
+            return runStats(from, to);
+        }
+        async function runStats(from, to) {
+            paintStatsButtons();
             const msg = document.getElementById('statsMsg');
             const body = document.getElementById('statsBody');
             msg.textContent = '統計載入中...';
             body.innerHTML = '';
-            const { data, error } = await supabaseClient.rpc('mp_get_stats', { p_days: days });
+            const { data, error } = await supabaseClient.rpc('mp_get_stats_range', { p_from: from, p_to: to });
             if (error) {
-                msg.textContent = '載入統計失敗：' + error.message + '（如果是第一次使用，請先在 Supabase 執行 analytics_setup.sql）';
+                msg.textContent = '載入統計失敗：' + error.message + '（如果是第一次使用，請先在 Supabase 執行 analytics_setup.sql 和 analytics_range.sql）';
                 return;
             }
             msg.textContent = '';
             const t = data.totals || {};
             const acc = data.accounts || {};
             const prov = acc.by_provider || {};
+            const rangeLabel = esc(String(data.from || from)) + ' ～ ' + esc(String(data.to || to)) + '，共 ' + esc(data.days) + ' 天';
             let html = '';
-            html += '<h3 class="text-sm font-bold text-indigo-950 mb-2">月曆使用狀況（近 ' + esc(data.days) + ' 天）</h3>';
+            html += '<h3 class="text-sm font-bold text-indigo-950 mb-2">月曆使用狀況（' + rangeLabel + '）</h3>';
             html += '<div class="grid grid-cols-2 md:grid-cols-4 gap-2.5 mb-5">' +
                 statCard('開啟月曆（次）', t.page_views || 0, '每個瀏覽分頁算一次', 'indigo') +
                 statCard('不同訪客', t.visitors || 0, '以瀏覽器計算', 'indigo') +
@@ -459,7 +506,7 @@
                         '<td class="py-1"><div class="h-2 rounded-full bg-indigo-700/70" style="width:' + Math.round(d.views / maxV * 100) + '%"></div></td></tr>';
                 }).join('') + '</tbody></table></div>';
             const top = data.top_events || [];
-            html += '<h3 class="text-sm font-bold text-indigo-950 mb-2">最多人點的活動（近 ' + esc(data.days) + ' 天）</h3>';
+            html += '<h3 class="text-sm font-bold text-indigo-950 mb-2">最多人點的活動（' + rangeLabel + '）</h3>';
             html += top.length
                 ? '<div class="rounded-xl bg-white/80 border border-indigo-900/15 p-3 mb-5"><table class="w-full text-xs"><thead><tr class="text-slate-500 text-left"><th class="py-1 pr-2">活動</th><th class="py-1 pr-2">點售票</th><th class="py-1">點影片介紹</th></tr></thead><tbody>' +
                     top.map(function(e) {

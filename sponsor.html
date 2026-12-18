@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Metal Scroll | 金屬卷軸 — 贊助支持</title>
+    <meta name="description" content="金屬卷軸贊助支持：演出資訊月曆投稿，以及活動曝光洽詢。">
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; min-height: 100vh; color: #1e2538;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+            background-color: #eef0f7;
+            background-image:
+                radial-gradient(circle at 12% 10%, rgba(67, 56, 202, 0.14) 0%, transparent 42%),
+                radial-gradient(circle at 88% 18%, rgba(30, 58, 138, 0.12) 0%, transparent 45%),
+                linear-gradient(180deg, rgba(238, 240, 247, 0.92) 0%, rgba(244, 241, 234, 0.95) 100%);
+        }
+        .wrap { max-width: 640px; margin: 0 auto; padding: 22px 16px 48px; }
+        .frame {
+            position: relative; padding: 22px 18px 26px; border-radius: 20px;
+            background: rgba(255, 255, 255, 0.88); border: 1px solid rgba(55, 48, 163, 0.18);
+            box-shadow: 0 14px 36px -18px rgba(30, 41, 59, 0.22);
+        }
+        .head { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+        .head img { width: 58px; height: 58px; border-radius: 50%; flex: none; }
+        .eyebrow { display: inline-block; font-size: 11px; letter-spacing: .16em; font-weight: 700; color: #4338ca; background: rgba(99,102,241,.12); padding: 3px 10px; border-radius: 999px; }
+        h1 { margin: 6px 0 0; font-size: 22px; color: #1e1b4b; letter-spacing: .04em; }
+        .lead { margin: 12px 2px 18px; font-size: 14px; line-height: 1.7; color: #3b4258; }
+        .card { background: rgba(244, 241, 234, 0.92); border: 1px solid rgba(55, 48, 163, 0.22); border-radius: 16px; padding: 16px 16px 18px; margin-bottom: 14px; }
+        .tag { font-size: 11px; letter-spacing: .14em; font-weight: 800; color: #b45309; }
+        .card h2 { margin: 4px 0 6px; font-size: 18px; color: #1e1b4b; }
+        .card p { margin: 0 0 10px; font-size: 14px; line-height: 1.7; color: #3b4258; }
+        .small { font-size: 12px; color: rgba(55, 48, 163, 0.75); }
+        ul.services { list-style: none; margin: 4px 0 12px; padding: 0; }
+        ul.services li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px dashed rgba(55, 48, 163, 0.2); font-size: 14px; line-height: 1.55; }
+        ul.services li:first-child { border-top: 0; }
+        ul.services b { color: #1e1b4b; }
+        ul.services .dot { flex: none; width: 8px; height: 8px; margin-top: 7px; border-radius: 50%; background: #fbbf24; box-shadow: 0 0 0 2px rgba(251,191,36,.3); }
+        .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 11px 18px; border-radius: 12px; font-weight: 800; font-size: 14px; text-decoration: none; border: 0; cursor: pointer; font-family: inherit; }
+        .btn-main { background: linear-gradient(135deg, #1e1b4b, #312e81); color: #f4efe3; }
+        .btn-gold { background: #fbbf24; color: #1e1b4b; }
+        .btn-ghost { background: rgba(255,255,255,.8); color: #1e1b4b; border: 1px solid rgba(55,48,163,.3); }
+        .btn:focus-visible { outline: 2px solid #3730a3; outline-offset: 2px; }
+        .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+        .mail { margin: 10px 0 4px; padding: 10px 12px; background: #fff; border: 1px solid rgba(55,48,163,.2); border-radius: 12px; font-size: 15px; font-weight: 700; color: #1e1b4b; word-break: break-all; }
+        .banner { display: block; width: 100%; border-radius: 12px; border: 1px solid rgba(55,48,163,.15); margin: 6px 0 12px; }
+        .back { display: block; text-align: center; margin-top: 18px; font-size: 13px; color: #4338ca; text-decoration: none; font-weight: 700; }
+        .note { margin: 14px 2px 0; font-size: 12px; line-height: 1.6; color: rgba(30,37,56,.6); }
+        .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #1e1b4b; color: #f4efe3; padding: 10px 18px; border-radius: 999px; font-size: 13px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity .2s; }
+        .toast.show { opacity: 1; }
+            .btn[aria-disabled="true"] { background: #cfd3e3; color: #5b6075; cursor: not-allowed; pointer-events: none; }
+        .use { list-style: none; margin: 4px 0 4px; padding: 0; }
+        .use li { display: flex; gap: 10px; padding: 8px 0; border-top: 1px dashed rgba(55,48,163,.2); font-size: 14px; line-height: 1.55; }
+        .use li:first-child { border-top: 0; }
+        .use .dot { flex: none; width: 8px; height: 8px; margin-top: 7px; border-radius: 50%; background: #fbbf24; box-shadow: 0 0 0 2px rgba(251,191,36,.3); }
+            .follow { display: grid; gap: 8px; margin: 6px 0 10px; }
+        .fl { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: rgba(255,255,255,.85); border: 1px solid rgba(55,48,163,.22); border-radius: 12px; color: #1e1b4b; text-decoration: none; }
+        .fl:hover { border-color: rgba(55,48,163,.55); }
+        .fl svg { width: 26px; height: 26px; flex: none; stroke: #3730a3; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+        .fl b { display: block; font-size: 15px; letter-spacing: .04em; }
+        .fl small { display: block; font-size: 12px; color: rgba(55,48,163,.72); }
+            .bank { margin-top: 12px; padding: 14px; background: rgba(255,255,255,.85); border: 1px solid rgba(55,48,163,.22); border-radius: 12px; }
+        .bank-title { font-weight: 800; color: #1e1b4b; margin-bottom: 6px; }
+        .bank dl { margin: 0 0 10px; }
+        .bank dl > div { display: flex; gap: 12px; padding: 6px 0; border-top: 1px dashed rgba(55,48,163,.2); font-size: 14px; }
+        .bank dl > div:first-child { border-top: 0; }
+        .bank dt { flex: none; width: 44px; color: rgba(55,48,163,.75); }
+        .bank dd { margin: 0; font-weight: 700; color: #1e1b4b; word-break: break-all; }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <div class="frame">
+            <div class="head">
+                <img src="./logo_circle.png" alt="The Metal Scroll 金屬卷軸">
+                <div>
+                    <span class="eyebrow">SUPPORT</span>
+                    <h1>贊助支持</h1>
+                </div>
+            </div>
+            <p class="lead">金屬卷軸整理台灣金屬音樂的演出資訊、樂迷票選與相關內容。如果這些資訊對你有幫助，歡迎用自己覺得舒服的方式支持我們繼續營運。</p>
+
+            <section class="card">
+                <div class="tag">01 · SUPPORT US</div>
+                <h2>贊助金屬卷軸</h2>
+                <p>金額不限，由你自由決定。你的每一份支持，都能讓我們提供更多金屬相關的資訊，用在：</p>
+                <ul class="use">
+                    <li><span class="dot"></span><span><b>演出月曆</b><br>演出資訊的整理、審核與維護。</span></li>
+                    <li><span class="dot"></span><span><b>樂迷票選</b><br>問卷與統計頁面的營運。</span></li>
+                    <li><span class="dot"></span><span><b>內容與網站營運</b><br>粉專內容製作，以及網站與資料庫的維護。</span></li>
+                </ul>
+                <div class="bank" id="bankBox">
+                    <div class="bank-title">轉帳贊助</div>
+                    <dl>
+                        <div><dt>銀行</dt><dd id="bBank">—</dd></div>
+                        <div id="rowName"><dt>戶名</dt><dd id="bName">—</dd></div>
+                        <div><dt>帳號</dt><dd id="bNo">—</dd></div>
+                    </dl>
+                    <div class="row"><button type="button" class="btn btn-gold" id="copyNo">複製帳號</button></div>
+                    <p class="small" id="bankHint" style="margin:10px 0 0"></p>
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="tag">02 · FOLLOW US</div>
+                <h2>追蹤我們</h2>
+                <p>追蹤、轉發、把月曆分享給朋友，同樣是很大的支持。</p>
+                <div class="follow">
+                    <a class="fl" href="https://www.instagram.com/the_metal_scroll/" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 64 64"><rect x="8" y="8" width="48" height="48" rx="14"/><circle cx="32" cy="32" r="11"/><circle cx="46" cy="18" r="2.5" fill="#3730a3"/></svg><span><b>Instagram</b><small>最新消息與活動快訊</small></span></a>
+                    <a class="fl" href="https://www.threads.com/@the_metal_scroll" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 64 64"><path d="M44 24c-2-8-8-12-15-12-10 0-17 8-17 20s7 20 18 20c9 0 15-5 15-12 0-7-6-10-13-10-6 0-10 3-10 7 0 3 3 6 8 6 6 0 9-5 9-14"/></svg><span><b>Threads</b><small>日常分享與討論</small></span></a>
+                    <a class="fl" href="https://www.youtube.com/channel/UCHPpqUJHhW61aT6_UCkvPjw" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 64 64"><rect x="6" y="14" width="52" height="36" rx="10"/><path d="M27 23l14 9-14 9z"/></svg><span><b>YouTube</b><small>影片頻道</small></span></a>
+                    <a class="fl" href="https://x.com/themetalscroll" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 64 64"><path d="M12 12l40 40M52 12L12 52"/></svg><span><b>X</b><small>官方動態與消息</small></span></a>
+                </div>
+                <div class="row"><a class="btn btn-ghost" href="./index.html">打開演出月曆</a></div>
+            </section>
+
+            <p class="note">合作與活動曝光洽詢，請見「主辦合作」頁面。</p>
+            <a class="back" href="./links.html">← 回到社群連結</a>
+        </div>
+    </div>
+    <script>
+        (function () {
+            // ===== 只需要改這四行（引號內填入你的資料，其他不要動）=====
+            var BANK_NAME = '玉山銀行（代碼 808）';      // 例如：（銀行名稱）（代碼）
+            var ACCOUNT_NAME = '';   // 戶名（不想公開就留空，頁面會自動隱藏這一列）
+            var ACCOUNT_NO = '0347968317011';     // 帳號（只填數字）
+            // ==============================================================
+            var box = document.getElementById('bankBox');
+            var btn = document.getElementById('copyNo');
+            var hint = document.getElementById('bankHint');
+            if (BANK_NAME && ACCOUNT_NO) {
+                document.getElementById('bBank').textContent = BANK_NAME;
+                if (ACCOUNT_NAME) { document.getElementById('bName').textContent = ACCOUNT_NAME; }
+                else { document.getElementById('rowName').style.display = 'none'; }
+                document.getElementById('bNo').textContent = ACCOUNT_NO;
+                btn.addEventListener('click', function () {
+                    function done() { hint.textContent = '已複製帳號，請至銀行 App 轉帳。'; }
+                    function fallback() {
+                        var r = document.createRange(); r.selectNodeContents(document.getElementById('bNo'));
+                        var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+                        try { document.execCommand('copy'); done(); } catch (e) { hint.textContent = '請長按上方帳號複製。'; }
+                    }
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(ACCOUNT_NO).then(done, fallback);
+                    } else { fallback(); }
+                });
+            } else {
+                btn.disabled = true;
+                btn.style.opacity = '.5';
+                hint.textContent = '贊助管道即將開放，敬請期待。';
+            }
+        })();
+    </script>
+</body>
+</html>

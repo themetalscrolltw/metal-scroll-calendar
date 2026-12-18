@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Metal Scroll | 金屬卷軸 — 主辦合作</title>
+    <meta name="description" content="金屬卷軸主辦合作：演出資訊月曆投稿，以及活動曝光洽詢。">
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; min-height: 100vh; color: #1e2538;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+            background-color: #eef0f7;
+            background-image:
+                radial-gradient(circle at 12% 10%, rgba(67, 56, 202, 0.14) 0%, transparent 42%),
+                radial-gradient(circle at 88% 18%, rgba(30, 58, 138, 0.12) 0%, transparent 45%),
+                linear-gradient(180deg, rgba(238, 240, 247, 0.92) 0%, rgba(244, 241, 234, 0.95) 100%);
+        }
+        .wrap { max-width: 640px; margin: 0 auto; padding: 22px 16px 48px; }
+        .frame {
+            position: relative; padding: 22px 18px 26px; border-radius: 20px;
+            background: rgba(255, 255, 255, 0.88); border: 1px solid rgba(55, 48, 163, 0.18);
+            box-shadow: 0 14px 36px -18px rgba(30, 41, 59, 0.22);
+        }
+        .head { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+        .head img { width: 58px; height: 58px; border-radius: 50%; flex: none; }
+        .eyebrow { display: inline-block; font-size: 11px; letter-spacing: .16em; font-weight: 700; color: #4338ca; background: rgba(99,102,241,.12); padding: 3px 10px; border-radius: 999px; }
+        h1 { margin: 6px 0 0; font-size: 22px; color: #1e1b4b; letter-spacing: .04em; }
+        .lead { margin: 12px 2px 18px; font-size: 14px; line-height: 1.7; color: #3b4258; }
+        .card { background: rgba(244, 241, 234, 0.92); border: 1px solid rgba(55, 48, 163, 0.22); border-radius: 16px; padding: 16px 16px 18px; margin-bottom: 14px; }
+        .tag { font-size: 11px; letter-spacing: .14em; font-weight: 800; color: #b45309; }
+        .card h2 { margin: 4px 0 6px; font-size: 18px; color: #1e1b4b; }
+        .card p { margin: 0 0 10px; font-size: 14px; line-height: 1.7; color: #3b4258; }
+        .small { font-size: 12px; color: rgba(55, 48, 163, 0.75); }
+        ul.services { list-style: none; margin: 4px 0 12px; padding: 0; }
+        ul.services li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px dashed rgba(55, 48, 163, 0.2); font-size: 14px; line-height: 1.55; }
+        ul.services li:first-child { border-top: 0; }
+        ul.services b { color: #1e1b4b; }
+        ul.services .dot { flex: none; width: 8px; height: 8px; margin-top: 7px; border-radius: 50%; background: #fbbf24; box-shadow: 0 0 0 2px rgba(251,191,36,.3); }
+        .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 11px 18px; border-radius: 12px; font-weight: 800; font-size: 14px; text-decoration: none; border: 0; cursor: pointer; font-family: inherit; }
+        .btn-main { background: linear-gradient(135deg, #1e1b4b, #312e81); color: #f4efe3; }
+        .btn-gold { background: #fbbf24; color: #1e1b4b; }
+        .btn-ghost { background: rgba(255,255,255,.8); color: #1e1b4b; border: 1px solid rgba(55,48,163,.3); }
+        .btn:focus-visible { outline: 2px solid #3730a3; outline-offset: 2px; }
+        .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+        .mail { margin: 10px 0 4px; padding: 10px 12px; background: #fff; border: 1px solid rgba(55,48,163,.2); border-radius: 12px; font-size: 15px; font-weight: 700; color: #1e1b4b; word-break: break-all; }
+        .banner { display: block; width: 100%; border-radius: 12px; border: 1px solid rgba(55,48,163,.15); margin: 6px 0 12px; }
+        .back { display: block; text-align: center; margin-top: 18px; font-size: 13px; color: #4338ca; text-decoration: none; font-weight: 700; }
+        .note { margin: 14px 2px 0; font-size: 12px; line-height: 1.6; color: rgba(30,37,56,.6); }
+        .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: #1e1b4b; color: #f4efe3; padding: 10px 18px; border-radius: 999px; font-size: 13px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity .2s; }
+        .toast.show { opacity: 1; }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <div class="frame">
+            <div class="head">
+                <img src="./logo_circle.png" alt="The Metal Scroll 金屬卷軸">
+                <div>
+                    <span class="eyebrow">FOR ORGANIZERS</span>
+                    <h1>主辦合作</h1>
+                </div>
+            </div>
+            <p class="lead">演出主辦、樂團、場館與經紀，歡迎投稿演出資訊，也歡迎和我們討論活動曝光。</p>
+
+            <section class="card">
+                <div class="tag">01 · EVENT CALENDAR</div>
+                <h2>月曆投稿</h2>
+                <p>把你的演出資訊投稿到「全台金屬音樂演出行事曆」，審核後刊登。</p>
+                <div class="row">
+                    <a class="btn btn-main" href="./submit.html">前往投稿 →</a>
+                </div>
+                <p class="small" style="margin-top:10px">審核約 5～10 個工作天。</p>
+            </section>
+
+            <section class="card">
+                <div class="tag">02 · PROMOTION</div>
+                <h2>活動曝光洽詢</h2>
+                <p>想讓演出被更多樂迷看見？歡迎來信討論。</p>
+                <img class="banner" src="./ad_banner.png" alt="金屬卷軸月曆廣告版面">
+                <ul class="services">
+                    <li><span class="dot"></span><span><b>月曆廣告版面</b><br>顯示在月曆頁首的橫幅位置，歡迎洽詢。</span></li>
+                    <li><span class="dot"></span><span><b>粉專活動貼文</b><br>在金屬卷軸粉專發布活動資訊，歡迎洽詢。</span></li>
+                </ul>
+                <p style="margin-bottom:4px">請來信告知：單位或身分、活動名稱與日期場地、想要的曝光形式、聯絡方式。</p>
+                <div class="mail" id="mailText">themetalscrolltw@gmail.com</div>
+                <div class="row">
+                    <a class="btn btn-gold" id="mailBtn" href="#">來信洽詢</a>
+                    <button type="button" class="btn btn-ghost" id="copyBtn">複製 Email</button>
+                    <a class="btn btn-ghost" href="https://www.instagram.com/the_metal_scroll/" target="_blank" rel="noopener noreferrer">私訊粉專</a>
+                </div>
+            </section>
+
+            <p class="note">來信內容僅用於回覆合作洽詢。</p>
+            <a class="back" href="./index.html">← 回到演出月曆</a>
+        </div>
+    </div>
+    <div class="toast" id="toast">已複製 Email</div>
+    <script>
+        (function () {
+            var EMAIL = 'themetalscrolltw@gmail.com';
+            var subject = '活動曝光洽詢：（活動名稱）';
+            var body = [
+                '您好，我想洽詢活動曝光合作：',
+                '',
+                '單位／身分：',
+                '活動名稱：',
+                '日期與場地：',
+                '想要的曝光形式（月曆廣告版面／粉專活動貼文／其他）：',
+                '聯絡方式：',
+                '補充說明：'
+            ].join('\n');
+            document.getElementById('mailBtn').href = 'mailto:' + EMAIL + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+            function toast(msg) {
+                var t = document.getElementById('toast');
+                t.textContent = msg; t.className = 'toast show';
+                setTimeout(function () { t.className = 'toast'; }, 1800);
+            }
+            document.getElementById('copyBtn').addEventListener('click', function () {
+                function fallback() {
+                    var r = document.createRange(); r.selectNodeContents(document.getElementById('mailText'));
+                    var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+                    try { document.execCommand('copy'); toast('已複製 Email'); } catch (e) { toast('請長按上方 Email 複製'); }
+                }
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(EMAIL).then(function () { toast('已複製 Email'); }, fallback);
+                } else { fallback(); }
+            });
+        })();
+    </script>
+</body>
+</html>

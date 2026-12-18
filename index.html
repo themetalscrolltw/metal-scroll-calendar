@@ -246,6 +246,20 @@
             </div>
         </header>
 
+        <!-- 樂迷票選入口（海外樂團來台意願調查） -->
+        <div class="mb-3.5">
+            <a href="https://metal-scroll-survey.vercel.app/?openExternalBrowser=1" target="_blank" rel="noopener noreferrer"
+               style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;text-decoration:none;color:#f4efe3;background:linear-gradient(135deg,#1e1b4b 0%,#312e81 100%);border:1px solid rgba(49,46,129,.5);box-shadow:0 4px 14px rgba(30,27,75,.28)">
+                <span style="flex:none;font-size:26px;line-height:1">🗳</span>
+                <span style="flex:1;min-width:0">
+                    <span id="voteTag" style="display:block;font-size:11px;letter-spacing:.14em;color:#fbbf24;font-weight:700">樂迷票選 · FAN VOTE</span>
+                    <span id="voteTitle" style="display:block;font-size:15px;font-weight:800;line-height:1.35;margin-top:2px">投下一票：你最想看哪個海外樂團來台灣？</span>
+                    <span id="voteSub" style="display:block;font-size:12px;opacity:.75;margin-top:2px">約 3～5 分鐘・每人一票・結果會成為評估依據</span>
+                </span>
+                <span id="voteBtn" style="flex:none;background:#fbbf24;color:#1e1b4b;font-weight:800;font-size:13px;padding:8px 14px;border-radius:999px;white-space:nowrap">去投票 →</span>
+            </a>
+        </div>
+
         <!-- 頁首下方、月曆上方的廣告／合作招租橫幅 -->
         <div class="mb-5">
             <a href="https://www.instagram.com/the_metal_scroll/"
@@ -407,6 +421,10 @@
                 prevMonth: '&larr; 上個月',
                 nextMonth: '下個月 &rarr;',
                 jumpDate: '跳至日期',
+                voteTag: '樂迷票選 · FAN VOTE',
+                voteTitle: '投下一票：你最想看哪個海外樂團來台灣？',
+                voteSub: '約 3～5 分鐘・每人一票・結果會成為評估依據',
+                voteBtn: '去投票 →',
                 backToToday: '回今天',
                 searchPlaceholder: '搜尋團名、活動名稱、場地或縣市...',
                 desktopHint: '▣ 滑鼠移至演出項目可查看完整資訊與售票連結；一天超過 3 場時，點「還有 N 場」展開全部',
@@ -450,6 +468,10 @@
                 prevMonth: '&larr; Prev Month',
                 nextMonth: 'Next Month &rarr;',
                 jumpDate: 'Jump to',
+                voteTag: 'FAN VOTE',
+                voteTitle: 'Cast your vote: which overseas band do you want to see in Taiwan?',
+                voteSub: 'About 3–5 min · One vote per person · Results guide our planning',
+                voteBtn: 'Vote →',
                 backToToday: 'Today',
                 searchPlaceholder: 'Search band, event, venue, or city...',
                 desktopHint: '▣ Hover over an event for details and ticket link; if a day has more than 3 shows, click "+N more" to see all',
@@ -581,6 +603,7 @@
             if (mobilePrevMonthBtn) mobilePrevMonthBtn.innerHTML = t.prevMonth;
             if (mobileNextMonthBtn) mobileNextMonthBtn.innerHTML = t.nextMonth;
             if (jumpDateLabel) jumpDateLabel.textContent = t.jumpDate;
+            ['voteTag','voteTitle','voteSub','voteBtn'].forEach(function(id) { var el = document.getElementById(id); if (el && t[id]) el.textContent = t[id]; });
             if (backToTodayBtn) backToTodayBtn.textContent = t.backToToday;
             if (desktopTodayBtn) desktopTodayBtn.textContent = t.backToToday;
             if (searchInput) searchInput.placeholder = t.searchPlaceholder;

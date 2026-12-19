@@ -215,6 +215,10 @@
                     </div>
                 </div>
                 <div>
+                    <label class="block font-bold text-indigo-950 mb-1">售票連結</label>
+                    <input type="url" id="editSourceUrl" placeholder="https://..." class="w-full px-3 py-2 rounded-xl border border-indigo-900/20">
+                </div>
+                <div>
                     <label class="block font-bold text-indigo-950 mb-1">IG 介紹影片連結</label>
                     <input type="url" id="editIntroVideoUrl" placeholder="https://www.instagram.com/reel/..." class="w-full px-3 py-2 rounded-xl border border-indigo-900/20">
                 </div>
@@ -605,7 +609,7 @@
             try {
                 const { data, error } = await supabaseClient
                     .from('mp_events')
-                    .select('*, mp_venues(name, county)')
+                    .select('*, mp_venues(name, county), mp_event_sources(id, source_url)')
                     .order('created_at', { ascending: false });
 
                 if (error) throw error;
@@ -743,6 +747,12 @@
                     ? '<a href="' + escapeHtml(videoRaw) + '" target="_blank" rel="noopener noreferrer" class="text-indigo-700 underline font-medium">查看 IG 介紹</a>'
                     : '<span class="text-slate-400">未填寫</span>';
 
+                const srcRow = (ev.mp_event_sources && ev.mp_event_sources[0]) || null;
+                const srcRaw = srcRow ? String(srcRow.source_url || '').trim() : '';
+                const ticketHtml = srcRaw
+                    ? '<a href="' + escapeHtml(srcRaw) + '" target="_blank" rel="noopener noreferrer" class="text-indigo-700 underline font-medium break-all">開啟售票頁</a>'
+                    : '<span class="text-rose-600 font-semibold">未填寫</span>';
+
                 const dupBadgeHtml = isDuplicate
                     ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">! 重複投遞問題待確認</span>'
                     : '';
@@ -788,6 +798,7 @@
                             '<span>場地：' + escapeHtml(venueText) + '</span>' +
                             '<span>開始：' + escapeHtml(hasTbdStart ? startParts.date + '（時間尚未確定）' : startDateText) + '</span>' +
                             (endDateText ? '<span>結束：' + escapeHtml(endDateText) + '</span>' : '') +
+                            '<span>售票頁：' + ticketHtml + '</span>' +
                             '<span>IG 介紹：' + videoHtml + '</span>' +
                         '</div>' +
                         dupDetailHtml +
@@ -859,6 +870,7 @@
             document.getElementById('editTbdEnd').checked = isTbdEnd;
             document.getElementById('editEndTime').value = endTimeMatch ? endTimeMatch[1] : '';
 
+            document.getElementById('editSourceUrl').value = (ev.mp_event_sources && ev.mp_event_sources[0] && ev.mp_event_sources[0].source_url) || '';
             document.getElementById('editIntroVideoUrl').value = ev.intro_video_url || '';
             document.getElementById('editSubmitterName').value = ev.submitter_name || '';
             document.getElementById('editSubmitterSocial').value = ev.submitter_social || '';
@@ -890,11 +902,16 @@
                 const tbdEnd = document.getElementById('editTbdEnd').checked;
                 const endTime = document.getElementById('editEndTime').value;
                 const introVideoUrl = document.getElementById('editIntroVideoUrl').value.trim();
+                const sourceUrl = document.getElementById('editSourceUrl').value.trim();
                 const submitterName = document.getElementById('editSubmitterName').value.trim();
                 const submitterSocial = document.getElementById('editSubmitterSocial').value.trim();
 
                 if (endDate < startDate) {
                     alert('結束日期不能早於開始日期');
+                    return;
+                }
+                if (sourceUrl && !/^https?:\/\//i.test(sourceUrl)) {
+                    alert('售票連結要以 http:// 或 https:// 開頭');
                     return;
                 }
 
@@ -944,6 +961,24 @@
                 if (!data || data.length === 0) {
                     alert('更新未生效：Supabase RLS 權限可能未開放 UPDATE，請至 Supabase mp_events 的 RLS policies 新增 UPDATE 規則。');
                     return;
+                }
+
+                // 售票連結存在另一張表（mp_event_sources）：有填就更新或新增，清空就刪除
+                const curEvent = allEvents.find(function(x) { return String(x.id) === String(id); });
+                const oldSrc = curEvent && curEvent.mp_event_sources && curEvent.mp_event_sources[0] ? curEvent.mp_event_sources[0] : null;
+                let srcErr = null;
+                if (oldSrc && sourceUrl && sourceUrl !== oldSrc.source_url) {
+                    const r = await supabaseClient.from('mp_event_sources').update({ source_url: sourceUrl }).eq('id', oldSrc.id).select('id');
+                    srcErr = r.error || ((!r.data || r.data.length === 0) ? { message: '沒有更新到資料（權限不足）' } : null);
+                } else if (oldSrc && !sourceUrl) {
+                    const r = await supabaseClient.from('mp_event_sources').delete().eq('id', oldSrc.id).select('id');
+                    srcErr = r.error || ((!r.data || r.data.length === 0) ? { message: '沒有刪除到資料（權限不足）' } : null);
+                } else if (!oldSrc && sourceUrl) {
+                    const r = await supabaseClient.from('mp_event_sources').insert([{ event_id: id, source_url: sourceUrl }]);
+                    srcErr = r.error || null;
+                }
+                if (srcErr) {
+                    alert('活動內容已更新，但售票連結儲存失敗：' + srcErr.message + '\n（如果是新增失敗，請先在 Supabase 執行 admin_sources.sql）');
                 }
 
                 closeEditModal();

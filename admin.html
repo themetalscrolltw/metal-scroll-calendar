@@ -750,7 +750,7 @@
                 const srcRow = (ev.mp_event_sources && ev.mp_event_sources[0]) || null;
                 const srcRaw = srcRow ? String(srcRow.source_url || '').trim() : '';
                 const ticketHtml = srcRaw
-                    ? '<a href="' + escapeHtml(srcRaw) + '" target="_blank" rel="noopener noreferrer" class="text-indigo-700 underline font-medium break-all">開啟售票頁</a>'
+                    ? '<a href="' + escapeHtml(srcRaw) + '" target="_blank" rel="noopener noreferrer" class="text-indigo-700 underline font-medium break-all">' + escapeHtml(srcRaw) + '</a>'
                     : '<span class="text-rose-600 font-semibold">未填寫</span>';
 
                 const dupBadgeHtml = isDuplicate

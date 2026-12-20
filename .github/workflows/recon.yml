@@ -12,6 +12,10 @@ on:
         description: '允許的網站網域'
         type: string
         default: 'go.fansi.me'
+      link_hints:
+        description: '活動連結的網址特徵（FANSI GO 填 /events/，Ticket Plus 遠大填 /activity/）'
+        type: string
+        default: '/events/'
 
 permissions:
   contents: read
@@ -23,6 +27,7 @@ jobs:
     env:
       RECON_URLS: ${{ inputs.urls }}
       RECON_HOSTS: ${{ inputs.hosts }}
+      RECON_LINK_HINTS: ${{ inputs.link_hints }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

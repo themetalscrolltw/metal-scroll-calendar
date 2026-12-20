@@ -631,26 +631,48 @@ export function sanitizeAi(obj) {
 // ---------------------------------------------------------------------------
 const robotsCache = new Map();
 
+// 依 RFC 9309 解讀 robots.txt：同時看 Allow 與 Disallow，比對「最長（最具體）的規則」，長度相同時 Allow 優先；
+// 支援 * 萬用字元與結尾的 $。如果有專門寫給我們（MetalScroll）的規則，就只看那一組，否則看 User-agent: * 那一組。
+// 沒有任何規則符合時視為允許。
 export function robotsRulesFor(text) {
-    const rules = [];
-    let applies = false;
-    let prevWasAgent = false;
-    for (const lineRaw of text.split(/\r?\n/)) {
+    const groups = []; // { agents: [], rules: [{ allow, pattern }] }
+    let cur = null;
+    let lastWasAgent = false;
+    for (const lineRaw of String(text || '').split(/\r?\n/)) {
         const line = lineRaw.replace(/#.*/, '').trim();
         const m = line.match(/^([A-Za-z-]+)\s*:\s*(.*)$/);
         if (!m) continue;
         const k = m[1].toLowerCase();
         const v = m[2].trim();
         if (k === 'user-agent') {
-            const mine = v === '*' || /metalscroll/i.test(v);
-            applies = prevWasAgent ? (applies || mine) : mine; // 連續幾行 User-agent 屬於同一組
-            prevWasAgent = true;
+            if (!lastWasAgent || !cur) { cur = { agents: [], rules: [] }; groups.push(cur); }
+            cur.agents.push(v.toLowerCase());
+            lastWasAgent = true;
         } else {
-            prevWasAgent = false;
-            if (applies && k === 'disallow' && v) rules.push(v);
+            lastWasAgent = false;
+            if (cur && (k === 'allow' || k === 'disallow') && v) cur.rules.push({ allow: k === 'allow', pattern: v });
         }
     }
-    return rules;
+    const mine = groups.filter((g) => g.agents.some((a) => a !== '*' && /metalscroll/i.test(a)));
+    const chosen = mine.length ? mine : groups.filter((g) => g.agents.includes('*'));
+    return chosen.flatMap((g) => g.rules);
+}
+
+function robotsPatternToRegExp(pattern) {
+    const anchored = pattern.endsWith('$');
+    const body = anchored ? pattern.slice(0, -1) : pattern;
+    const re = body.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+    return new RegExp('^' + re + (anchored ? '$' : ''));
+}
+
+export function robotsDecision(rules, path) {
+    let best = null;
+    for (const r of rules) {
+        if (!robotsPatternToRegExp(r.pattern).test(path)) continue;
+        const len = r.pattern.replace(/\$$/, '').length;
+        if (!best || len > best.len || (len === best.len && r.allow && !best.allow)) best = { len, allow: r.allow };
+    }
+    return best ? best.allow : true;
 }
 
 export async function robotsAllowed(url) {
@@ -663,11 +685,7 @@ export async function robotsAllowed(url) {
             robotsCache.set(u.origin, []);
         }
     }
-    const path = u.pathname + u.search;
-    return !robotsCache.get(u.origin).some((rule) => {
-        const re = new RegExp('^' + rule.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*'));
-        return re.test(path);
-    });
+    return robotsDecision(robotsCache.get(u.origin), u.pathname + u.search);
 }
 
 async function httpGet(url, delayMs) {

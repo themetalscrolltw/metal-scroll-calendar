@@ -37,7 +37,16 @@ export const DEFAULT_SOURCES = [
         linkPattern: /^https?:\/\/www\.indievox\.com\/activity\/detail\/[A-Za-z0-9_-]+$/i,
     },
     { id: 'accupass', name: 'Accupass', home: 'https://www.accupass.com', enabled: false, note: '內容由 JavaScript 載入，第二階段處理' },
-    { id: 'ticketplus', name: 'Ticket Plus 遠大', home: 'https://ticketplus.com.tw', enabled: false, note: '內容由 JavaScript 載入，第二階段處理' },
+    { id: 'ticketplus', name: 'Ticket Plus 遠大', home: 'https://ticketplus.com.tw', enabled: false, note: '2026-12 試跑：網站擋自動化（Access Paused），不繞過' },
+    {
+        // 惡月上昇（Bad Moon Rising）的售票頁，主辦專屬來源：場次都是金屬，所以不用靠關鍵字判斷（assumeMetal）。
+        // 2026-12-23 依你的決定重新加入。仍然只進「待審核」，robots.txt 不允許的路徑一律不讀。
+        // 只抓 /events/ 的活動頁，不碰 /good/（周邊商品）。用瀏覽器（Playwright）讀公開頁面，看到的內容和一般訪客相同。
+        id: 'oen', name: '惡月上昇（Oen）', home: 'https://badmoonrising.oen.tw', enabled: true, render: true, assumeMetal: true,
+        listUrls: () => ['https://badmoonrising.oen.tw/'],
+        linkPattern: /^https:\/\/badmoonrising\.oen\.tw\/events\/[A-Za-z0-9_-]+$/i,
+        maxNew: 40,
+    },
     {
         // FANSI GO 是 JavaScript 網站：用瀏覽器（Playwright）打開公開頁面，讀的內容和一般訪客看到的一樣。
         // 不呼叫它的內部 API（robots.txt 禁止 /api/）。很多金屬場標題沒有「金屬」字樣，所以會再用樂團名稱判斷。

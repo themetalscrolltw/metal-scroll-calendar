@@ -74,9 +74,14 @@ const css = `*{box-sizing:border-box;margin:0}body{margin:0;background:${NAVY}}
 .foot b{color:${GOLD}}`;
 
 function cardHtml(e) {
-    let date = md(e.startKey) + `（週${WD[dowOfKey(e.startKey)]}）`;
-    if (e.endKey !== e.startKey) date = `${md(e.startKey)}–${md(e.endKey)}`;
-    if (e.time && e.endKey === e.startKey) date += `  ${e.time}`;
+    // 日期寫法：有開演時間 → 「12/31（週四） 20:00」（就算跨夜、資料庫有結束日也一樣）；
+    // 沒有時間、而且真的橫跨多天 → 寫兩個日期「12/31（週四）– 1/1（週五）」
+    const wk = (k) => `${md(k)}（週${WD[dowOfKey(k)]}）`;
+    const known = e.time && e.time !== '時間未定';
+    let date;
+    if (known) date = `${wk(e.startKey)}  ${e.time}`;
+    else if (e.endKey !== e.startKey) date = `${wk(e.startKey)}– ${wk(e.endKey)}${e.time ? '  ' + e.time : ''}`;
+    else date = `${wk(e.startKey)}${e.time ? '  ' + e.time : ''}`;
     // 第一行：活動名稱；第二行：陣容（若跟活動名稱只是同樣的名字拆開寫，就不重複）
     const nz = (x) => String(x).toLowerCase().replace(/[\s（）()]/g, '');
     const title = e.title || e.lineup;

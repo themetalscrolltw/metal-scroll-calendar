@@ -36,8 +36,8 @@ async function loadEvents(monKey, sunKey) {
     else rows = await sbSelectAll('mp_events', [
         ['select', 'id,title,lineup,start_date,end_date,mp_venues(name,county)'],
         ['status', 'eq.published'],
-        ['start_date', 'lt', `${addDays(sunKey, 1)}T00:00:00+08:00`],
-        ['start_date', 'gte', `${addDays(monKey, -14)}T00:00:00+08:00`],
+        ['start_date', `lt.${addDays(sunKey, 1)}T00:00:00+08:00`],
+        ['start_date', `gte.${addDays(monKey, -14)}T00:00:00+08:00`],
     ], 'start_date.asc');
     const out = [];
     for (const r of rows) {

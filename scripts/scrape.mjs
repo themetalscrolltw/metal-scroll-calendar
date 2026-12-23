@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { appendFileSync } from 'node:fs';
 import {
     env, DRY_RUN, requireEnv, sbRequest, sbSelectAll, qs, taipeiToday, addDays, taipeiParts,
-    normalizeTitle, normalizeCounty, findCounty, COUNTIES, linePush, sleep,
+    normalizeTitle, normalizeCounty, findCounty, COUNTIES, linePush, notifyAdmins, adminLineIds, sleep,
 } from './lib.mjs';
 import { openBrowser } from './render.mjs';
 import { extractLineup, bandFromTitle, loadKnownMetalBands, loadBandCache, classifyBands, makeBandContext, mbSelfTest, geminiGenerate, loadManualBands, buildScanIndex, scanKnownBands } from './bands.mjs';
@@ -1104,9 +1104,10 @@ async function main() {
     } else if (allBroken) {
         message = '【金屬卷軸】⚠ 今天爬蟲讀不到任何售票網站的活動列表（可能被擋或網站改版），請到 GitHub Actions 看日誌。';
     }
-    if (message && !DRY_RUN && adminId && env('LINE_CHANNEL_ACCESS_TOKEN')) {
-        const r = await linePush(adminId, message);
-        console.log(r.ok ? 'LINE 摘要已送出' : `LINE 摘要失敗 ${r.status} ${r.body}`);
+    // 管理員名單由 lib.mjs 的 adminLineIds() 讀取（GitHub Secret ADMIN_LINE_USER_ID，多位用逗號隔開）
+    if (message && !DRY_RUN && adminLineIds().length && env('LINE_CHANNEL_ACCESS_TOKEN')) {
+        const r = await notifyAdmins(message);
+        console.log(`LINE 摘要：已送出 ${r.sent} 位、失敗 ${r.failed} 位（共 ${r.total} 位管理員）`);
     } else if (message) {
         console.log('（不會送出的 LINE 摘要預覽）\n' + message);
     }

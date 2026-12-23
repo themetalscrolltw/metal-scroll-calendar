@@ -146,6 +146,26 @@ export async function linePush(to, text) {
     }
 }
 
+// ---------- 管理員 LINE 名單 ----------
+// 所有「給管理員的 LINE 通知」（爬蟲摘要、每週活動、之後新增的功能）都從這裡走。
+// 名單存在 GitHub Secret ADMIN_LINE_USER_ID：一個或多個 LINE userId，用逗號隔開（例如 Uaaa,Ubbb）。
+// 以後要新增或移除管理員，只要改那個 Secret，不用改任何程式。
+export function adminLineIds() {
+    const seen = new Set();
+    return String(env('ADMIN_LINE_USER_ID') || '').split(/[,\s]+/).map((x) => x.trim()).filter((x) => x && !seen.has(x) && seen.add(x));
+}
+
+// 把同一則訊息分別送給每一位管理員。回傳 { sent, failed, total }；不會因為其中一位失敗就整個中斷。
+export async function notifyAdmins(text) {
+    const ids = adminLineIds();
+    let sent = 0, failed = 0;
+    for (let i = 0; i < ids.length; i++) {
+        const r = await linePush(ids[i], text);
+        if (r.ok) sent++; else { failed++; console.log(`LINE 通知失敗（第 ${i + 1} 位管理員）${r.status} ${r.body}`); }
+    }
+    return { sent, failed, total: ids.length };
+}
+
 // 這個月還剩幾則可以主動推播；查不到就回傳 null
 export async function lineQuota() {
     const headers = { Authorization: 'Bearer ' + env('LINE_CHANNEL_ACCESS_TOKEN') };

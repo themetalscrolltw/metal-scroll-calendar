@@ -36,17 +36,21 @@ async function loadEvents(monKey, sunKey) {
     else rows = await sbSelectAll('mp_events', [
         ['select', 'id,title,lineup,start_date,end_date,mp_venues(name,county)'],
         ['status', 'eq.published'],
-        ['start_date', `lt.${addDays(sunKey, 1)}T00:00:00+08:00`],
-        ['start_date', `gte.${addDays(monKey, -14)}T00:00:00+08:00`],
+        ['start_date', `lt.${addDays(sunKey, 1)}T00:00:00+00:00`],
+        ['start_date', `gte.${addDays(monKey, -14)}T00:00:00+00:00`],
     ], 'start_date.asc');
     const out = [];
+    // 資料庫的 start_date 存的是「台灣時間的日期＋時間」（以 +00 儲存），所以直接用文字切，不做時區換算（跟月曆網站、提醒程式一樣）
+    const clean = (t) => String(t || '').replace(/\s*\[(?:TBD_START_TIME|END_TIME:[^\]]*)\]/g, '').trim();
     for (const r of rows) {
-        const sp = twParts(r.start_date);
-        const startKey = keyOf(sp);
+        const raw = String(r.start_date || '').replace(' ', 'T');
+        const startKey = raw.slice(0, 10);
         const endKey = r.end_date && String(r.end_date).slice(0, 10) > startKey ? String(r.end_date).slice(0, 10) : startKey;
         if (endKey < monKey || startKey > sunKey) continue;            // 跟這週沒有重疊
-        const hasTime = !(sp.hh === 0 && sp.mm === 0);
-        out.push({ startKey, endKey, time: hasTime ? `${pad(sp.hh)}:${pad(sp.mm)}` : '', title: String(r.title || '').trim(), lineup: String(r.lineup || '').trim(), venue: r.mp_venues?.name || '', county: r.mp_venues?.county || '', sort: r.start_date });
+        const tbd = String(r.lineup || '').includes('[TBD_START_TIME]');
+        const hhmm = raw.slice(11, 16);
+        const time = tbd ? '時間未定' : (hhmm && hhmm !== '00:00' ? hhmm : '');
+        out.push({ startKey, endKey, time, title: clean(r.title), lineup: clean(r.lineup), venue: r.mp_venues?.name || '', county: r.mp_venues?.county || '', sort: raw });
     }
     out.sort((a, b) => (a.sort < b.sort ? -1 : a.sort > b.sort ? 1 : 0));
     return out;
@@ -63,8 +67,8 @@ const css = `*{box-sizing:border-box;margin:0}body{margin:0;background:${NAVY}}
 .top{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
 .date{font-size:34px;color:${GOLD};font-weight:800}
 .pill{font-size:26px;color:${NAVY};background:${GOLD};padding:4px 16px;border-radius:30px;font-weight:700;flex:none}
-.name{font-size:48px;font-weight:800;line-height:1.25;margin-top:10px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-.name span{color:${TXT};font-weight:400}
+.name{font-size:48px;font-weight:800;line-height:1.25;margin-top:10px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.lineup{font-size:32px;line-height:1.4;color:${TXT};margin-top:10px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .venue{font-size:28px;color:${TXT};margin-top:10px}
 .foot{margin-top:auto;border-top:2px solid ${GOLD}55;padding-top:30px;display:flex;justify-content:space-between;font-size:30px;color:${TXT}}
 .foot b{color:${GOLD}}`;
@@ -72,16 +76,13 @@ const css = `*{box-sizing:border-box;margin:0}body{margin:0;background:${NAVY}}
 function cardHtml(e) {
     let date = md(e.startKey) + `（週${WD[dowOfKey(e.startKey)]}）`;
     if (e.endKey !== e.startKey) date = `${md(e.startKey)}–${md(e.endKey)}`;
-    if (e.time && e.endKey === e.startKey) date += ` ${e.time}`;
-    // 團名／陣容：避免同樣的名字出現兩次
+    if (e.time && e.endKey === e.startKey) date += `  ${e.time}`;
+    // 第一行：活動名稱；第二行：陣容（若跟活動名稱只是同樣的名字拆開寫，就不重複）
     const nz = (x) => String(x).toLowerCase().replace(/[\s（）()]/g, '');
-    let name;
-    if (!e.lineup || nz(e.lineup) === nz(e.title)) name = esc(e.title || e.lineup);
-    else if (!e.title) name = esc(e.lineup);
-    else if (e.lineup.split(/[,，、]/).every((b) => nz(e.title).includes(nz(b)))) name = esc(e.title);   // 陣容只是把標題拆開寫
-    else if (nz(e.lineup).includes(nz(e.title))) name = esc(e.lineup);                                   // 陣容已包含標題（例如多了國家）
-    else name = `${esc(e.title)}<span> ＋ ${esc(e.lineup)}</span>`;
-    return `<div class="card"><div class="top"><div class="date">${esc(date)}</div>${e.county ? `<div class="pill">${esc(e.county)}</div>` : ''}</div><div class="name">${name}</div>${e.venue ? `<div class="venue">${esc(e.venue)}</div>` : ''}</div>`;
+    const title = e.title || e.lineup;
+    const redundant = !e.lineup || !e.title || nz(e.lineup) === nz(e.title) || e.lineup.split(/[,，、]/).every((b) => nz(e.title).includes(nz(b)));
+    const lineupLine = redundant ? '' : `<div class="lineup">${esc(e.lineup)}</div>`;
+    return `<div class="card"><div class="top"><div class="date">${esc(date)}</div>${e.county ? `<div class="pill">${esc(e.county)}</div>` : ''}</div><div class="name">${esc(title)}</div>${lineupLine}${e.venue ? `<div class="venue">${esc(e.venue)}</div>` : ''}</div>`;
 }
 const pageHtml = (cards, sub) => `<style>${css}</style><div class="pg"><div class="brand">THE METAL SCROLL ｜ 金屬卷軸</div><div class="h1">本週金屬演出</div><div class="sub">${esc(sub)}</div><div class="cards">${cards}</div><div class="foot"><span>完整場次、售票連結看月曆</span><b>LINE @328zhpyy</b></div></div>`;
 

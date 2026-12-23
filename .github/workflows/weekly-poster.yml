@@ -1,0 +1,72 @@
+name: weekly-poster
+
+on:
+  schedule:
+    # 每週一 01:03（UTC）＝ 台灣時間 09:03。GitHub 排程有時會晚幾分鐘，屬正常現象。
+    - cron: '3 1 * * 1'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '只試跑（只產生圖片讓你下載，不發布、不發 LINE）'
+        type: boolean
+        default: true
+      week_start:
+        description: '要做哪一週？填那週的「週一」日期（例如 2026-12-28）；留空＝這週'
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: weekly-poster
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SUPABASE_URL: https://ybbwdtndrnnvfkeiclji.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
+      ADMIN_LINE_USER_ID: ${{ secrets.ADMIN_LINE_USER_ID }}
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+      WEEK_START: ${{ github.event_name == 'workflow_dispatch' && inputs.week_start || '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 安裝中文字型與瀏覽器（畫圖用）
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y fonts-noto-cjk
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+
+      - name: 產生本週活動圖
+        run: SKIP_SEND=true node scripts/weekly.mjs
+
+      - name: 備份一份圖片（Artifacts 可下載）
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-images
+          path: weekly/
+          if-no-files-found: ignore
+
+      - name: 發布圖片到月曆網站（LINE 需要網址才能顯示圖片）
+        if: env.DRY_RUN != 'true' && hashFiles('weekly/list.json') != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add weekly/
+          git reset -q weekly/list.json || true
+          git commit -m "每週活動圖 ${WEEK_START:-auto}" || echo "沒有新檔案"
+          git push
+
+      - name: 等圖片上線後，只傳給管理員的 LINE
+        if: env.DRY_RUN != 'true' && hashFiles('weekly/list.json') != ''
+        run: node scripts/weekly.mjs send
